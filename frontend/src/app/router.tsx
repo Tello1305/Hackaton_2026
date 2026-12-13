@@ -1,0 +1,60 @@
+import { createBrowserRouter, Outlet } from 'react-router'
+import { AppLayout } from '@/components/layout/app-layout'
+import { AssistantPage } from '@/features/assistant/pages/assistant-page'
+import { GuestRoute, ProtectedRoute } from '@/features/auth/components/protected-route'
+import { LoginPage } from '@/features/auth/pages/login-page'
+import { ProfilePage } from '@/features/auth/pages/profile-page'
+import { RegisterPage } from '@/features/auth/pages/register-page'
+import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
+import { NotFoundPage } from '@/features/errors/pages/not-found-page'
+import { ItemsPage } from '@/features/items/pages/items-page'
+import { ComponentsPage } from '@/features/showcase/pages/components-page'
+import { UsersPage } from '@/features/users/pages/users-page'
+import { Providers } from './providers'
+
+/**
+ * MAPA DE PANTALLAS
+ * Para agregar una pantalla: crea la página en features/<módulo>/pages y añade su ruta aquí.
+ * Si debe aparecer en el menú, agrégala también en config/navigation.ts.
+ */
+export const router = createBrowserRouter([
+  {
+    element: (
+      <Providers>
+        <Outlet />
+      </Providers>
+    ),
+    children: [
+      // Sin sesión
+      {
+        element: <GuestRoute />,
+        children: [
+          { path: '/login', element: <LoginPage /> },
+          { path: '/registro', element: <RegisterPage /> },
+        ],
+      },
+      // Con sesión (cualquier rol)
+      {
+        element: <ProtectedRoute />,
+        children: [
+          {
+            element: <AppLayout />,
+            children: [
+              { path: '/', element: <DashboardPage /> },
+              { path: '/items', element: <ItemsPage /> },
+              { path: '/asistente', element: <AssistantPage /> },
+              { path: '/perfil', element: <ProfilePage /> },
+              { path: '/componentes', element: <ComponentsPage /> },
+              // Solo administradores
+              {
+                element: <ProtectedRoute roles={['ADMIN']} />,
+                children: [{ path: '/usuarios', element: <UsersPage /> }],
+              },
+              { path: '*', element: <NotFoundPage /> },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+])

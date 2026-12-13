@@ -11,6 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +33,7 @@ import java.util.List;
  *   GET    /api/items/{id}
  *   POST   /api/items
  *   PUT    /api/items/{id}
- *   DELETE /api/items/{id}
+ *   DELETE /api/items/{id}          solo ADMIN y SUPERVISOR (ejemplo de permiso por rol)
  */
 @RestController
 @RequestMapping("/api/items")
@@ -74,6 +75,8 @@ public class ItemController {
         return ResponseEntity.ok(ApiResponse.ok("Item actualizado correctamente", itemService.update(id, request)));
     }
 
+    // Ejemplo de acción restringida por rol: quita esta línea si cualquiera puede eliminar.
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPERVISOR')")
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         itemService.delete(id);
