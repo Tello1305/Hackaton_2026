@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 
 public interface ProgressUpdateRepository extends JpaRepository<ProgressUpdate, Long> {
 
@@ -19,6 +20,13 @@ public interface ProgressUpdateRepository extends JpaRepository<ProgressUpdate, 
     /** Seguimiento general: todos los avances registrados entre dos instantes. */
     @EntityGraph(attributePaths = {"author", "requirement"})
     Page<ProgressUpdate> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant start, Instant end, Pageable pageable);
+
+    /** Para los reportes: todos los avances de un periodo, en orden cronológico. */
+    @EntityGraph(attributePaths = {"author", "requirement"})
+    List<ProgressUpdate> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(Instant start, Instant end);
+
+    /** El último avance de un requerimiento anterior a un instante: dice en qué porcentaje estaba entonces. */
+    Optional<ProgressUpdate> findFirstByRequirementIdAndCreatedAtLessThanOrderByCreatedAtDescIdDesc(Long requirementId, Instant before);
 
     /** Para exportar: avances de varios requerimientos dentro de un rango, en orden cronológico. */
     @EntityGraph(attributePaths = {"author", "requirement"})

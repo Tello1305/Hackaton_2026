@@ -58,7 +58,8 @@ async function request<T>(config: AxiosRequestConfig): Promise<T> {
  */
 export const api = {
   get: <T>(url: string, params?: object) => request<T>({ method: 'GET', url, params }),
-  post: <T>(url: string, data?: unknown) => request<T>({ method: 'POST', url, data }),
+  /** timeoutMs: tiempo máximo de espera, para operaciones lentas (por ejemplo, las que consultan a la IA). */
+  post: <T>(url: string, data?: unknown, timeoutMs?: number) => request<T>({ method: 'POST', url, data, timeout: timeoutMs }),
   put: <T>(url: string, data?: unknown) => request<T>({ method: 'PUT', url, data }),
   delete: <T = void>(url: string) => request<T>({ method: 'DELETE', url }),
   /** Para subir archivos (FormData). */

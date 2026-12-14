@@ -1,4 +1,4 @@
-import { Activity, ClipboardList, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, ClipboardList, FileText, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/features/auth/types'
 
 export interface NavItem {
@@ -17,6 +17,7 @@ export interface NavItem {
 export const NAVIGATION: NavItem[] = [
   { label: 'Requerimientos', to: '/requerimientos', icon: ClipboardList },
   { label: 'Seguimiento', to: '/seguimiento', icon: Activity },
+  { label: 'Reportes', to: '/reportes', icon: FileText },
   { label: 'Asistente', to: '/asistente', icon: Sparkles },
   { label: 'Usuarios', to: '/usuarios', icon: Users, roles: ['ADMIN'] },
 ]

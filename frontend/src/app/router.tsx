@@ -8,6 +8,8 @@ import { RegisterPage } from '@/features/auth/pages/register-page'
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { NotFoundPage } from '@/features/errors/pages/not-found-page'
 import { ItemsPage } from '@/features/items/pages/items-page'
+import { ReportDetailPage } from '@/features/reports/pages/report-detail-page'
+import { ReportsPage } from '@/features/reports/pages/reports-page'
 import { RequirementDetailPage } from '@/features/requirements/pages/requirement-detail-page'
 import { RequirementsPage } from '@/features/requirements/pages/requirements-page'
 import { TrackingPage } from '@/features/requirements/pages/tracking-page'
@@ -48,6 +50,8 @@ export const router = createBrowserRouter([
               { path: '/requerimientos', element: <RequirementsPage /> },
               { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
               { path: '/seguimiento', element: <TrackingPage /> },
+              { path: '/reportes', element: <ReportsPage /> },
+              { path: '/reportes/:id', element: <ReportDetailPage /> },
               // Pantallas de ejemplo (no están en el menú)
               { path: '/panel', element: <DashboardPage /> },
               { path: '/items', element: <ItemsPage /> },

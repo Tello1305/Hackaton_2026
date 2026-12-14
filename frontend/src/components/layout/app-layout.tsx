@@ -27,9 +27,9 @@ export function AppLayout() {
   }, [location.pathname])
 
   return (
-    <div className="min-h-dvh bg-night">
+    <div className="min-h-dvh bg-night print:bg-white">
       {/* Menú fijo en pantallas grandes */}
-      <aside className={cn('fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block', collapsed ? 'w-[4.5rem]' : 'w-60')}>
+      <aside className={cn('fixed inset-y-0 left-0 z-30 hidden transition-[width] duration-200 lg:block print:hidden', collapsed ? 'w-[4.5rem]' : 'w-60')}>
         <Sidebar collapsed={collapsed} />
       </aside>
       <button
@@ -38,7 +38,7 @@ export function AppLayout() {
         aria-label={collapsed ? 'Ampliar el menú' : 'Reducir el menú'}
         aria-expanded={!collapsed}
         className={cn(
-          'fixed top-7 z-40 hidden size-7 -translate-x-1/2 items-center justify-center rounded-full bg-raised text-ink shadow-sm ring-1 ring-line transition-[left] duration-200 hover:bg-canvas lg:flex',
+          'fixed top-7 z-40 hidden size-7 -translate-x-1/2 items-center justify-center rounded-full bg-raised text-ink shadow-sm ring-1 ring-line transition-[left] duration-200 hover:bg-canvas lg:flex print:hidden',
           collapsed ? 'left-[4.5rem]' : 'left-60',
         )}
       >
@@ -57,10 +57,10 @@ export function AppLayout() {
         </Dialog.Portal>
       </Dialog.Root>
 
-      <div className={cn('transition-[padding] duration-200', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-60')}>
-        <div className="relative min-h-dvh bg-canvas lg:rounded-l-[2rem]">
+      <div className={cn('transition-[padding] duration-200 print:pl-0', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-60')}>
+        <div className="relative min-h-dvh bg-canvas lg:rounded-l-[2rem] print:bg-white">
           {/* Barra superior en móviles */}
-          <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-canvas/95 px-4 py-3 backdrop-blur lg:hidden">
+          <div className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-canvas/95 px-4 py-3 backdrop-blur lg:hidden print:hidden">
             <button type="button" onClick={() => setMobileOpen(true)} aria-label="Abrir el menú" className="flex size-10 items-center justify-center rounded-full bg-raised ring-1 ring-line">
               <Menu className="size-5" aria-hidden />
             </button>
@@ -68,7 +68,7 @@ export function AppLayout() {
             <UserMenu />
           </div>
           {/* Menú de la cuenta en pantallas grandes, alineado con el título de la página */}
-          <div className="absolute top-6 right-8 z-10 hidden lg:block">
+          <div className="absolute top-6 right-8 z-10 hidden lg:block print:hidden">
             <UserMenu />
           </div>
 

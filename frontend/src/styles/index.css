@@ -182,3 +182,10 @@
     }
   }
 }
+
+/* Al imprimir o guardar como PDF no salen los avisos emergentes */
+@media print {
+  [data-sonner-toaster] {
+    display: none !important;
+  }
+}

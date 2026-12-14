@@ -121,6 +121,23 @@ Detalles que conviene saber:
   la lista antigua. Borra la restricción correspondiente: `requirements_priority_check`, `requirements_status_check`,
   `risks_level_check` o `risks_status_check` (por ejemplo `alter table app.risks drop constraint risks_level_check;`).
 
+## Reporte de despliegue en un clic
+
+Es la respuesta al problema central del reto: el reporte que hoy tarda de 1 a 4 días en llegar.
+
+- En **Reportes**, el equipo pulsa "Generar reporte". Por defecto cubre **desde el último reporte**, así ningún avance
+  queda fuera ni se repite; también se pueden elegir las fechas. Antes de confirmar se ve qué periodo y cuánta actividad cubrirá.
+- El sistema reúne los hechos del periodo desde la base de datos (avance de cada requerimiento con sus evidencias,
+  cierres, requerimientos nuevos y riesgos abiertos) y **la IA redacta solo el resumen** para el cliente.
+  Las cifras y el detalle nunca salen de la IA.
+- Si la IA no está configurada o no responde en 60 segundos, el reporte se genera igual con un resumen automático,
+  y después se puede pulsar "Redactar con IA".
+- El cliente lo consulta en la misma pantalla. Se puede copiar como texto (correo, WhatsApp), imprimir o guardar como PDF,
+  y bajar el Excel de esas fechas.
+- Un reporte guardado no cambia aunque el proyecto siga: se arma con el historial, que nunca se modifica.
+
+Las instrucciones de redacción de la IA están en `backend/src/main/resources/prompts/reporte.txt`.
+
 ## Roles
 
 | Rol | En pantalla | Puede |
@@ -200,6 +217,7 @@ modules/                un módulo por tema
   auth/                 registro, inicio de sesión, mi perfil
   users/                administración de usuarios y roles
   requirements/         requerimientos, avances con evidencias, riesgos, cierre y Excel
+  reports/              reportes de avance por periodo, con el resumen redactado por la IA
   items/                CRUD DE EJEMPLO (plantilla para copiar)
   ai/                   asistente, herramientas y lectura de archivos
   health/               comprobación de que el backend está vivo
@@ -223,6 +241,7 @@ features/               un módulo por tema, igual que en el backend
   auth/                 sesión, login, registro, perfil, protección por rol
   users/                pantalla de usuarios
   requirements/         requerimientos, detalle con avances y evidencias, seguimiento por fecha
+  reports/              lista de reportes, generación y vista del reporte
   items/                CRUD DE EJEMPLO (plantilla para copiar), en /items
   dashboard/            panel con indicadores y gráficos (datos de ejemplo), en /panel
   assistant/            chat con la IA
@@ -281,14 +300,15 @@ al backend (mira `features/items/hooks.ts` como ejemplo) y quita la etiqueta "Da
 ## Comprobar que todo funciona
 
 ```bash
-cd backend && ./mvnw test        # pruebas de sesión, permisos, requerimientos, fechas, Excel y asistente
+cd backend && ./mvnw test        # pruebas de sesión, permisos, requerimientos, fechas, Excel, reportes y asistente
 cd frontend && npm run build     # comprueba tipos y genera la versión final
 ```
 
 ## Antes de la demo
 
 - Cambia la clave de los tokens y la contraseña del administrador inicial (`JWT_SECRET` y `ADMIN_PASSWORD` en `backend/.env` o en las variables del servidor).
-- Define `ANTHROPIC_API_KEY` y prueba el asistente con internet del lugar; ten Ollama listo como plan B.
+- Define `ANTHROPIC_API_KEY` y prueba el asistente y "Generar reporte" con internet del lugar; ten Ollama listo como plan B.
+  Sin clave, los reportes se generan con el resumen automático.
 - Si el frontend se publica en internet, pon su dirección en `CORS_ORIGINS` (por ejemplo `https://mi-app.vercel.app`).
   En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
 - Crea las cuentas de la demo desde la pantalla Usuarios: una de Equipo técnico y una de Cliente, para mostrar qué ve cada rol.
