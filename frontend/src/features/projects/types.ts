@@ -43,6 +43,8 @@ export interface ProjectOverview {
   pending: number
   inProgress: number
   closed: number
+  /** De los cerrados, cuántos esperan todavía la conformidad del cliente. */
+  awaitingApproval: number
   averageProgressOfOpen: number
   openRisks: number
   withoutRecentActivity: { id: number; code: string; title: string }[]

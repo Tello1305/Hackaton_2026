@@ -6,7 +6,10 @@ export const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'] as const
 export type Priority = (typeof PRIORITIES)[number]
 export const PRIORITY_LABELS: Record<Priority, string> = { HIGH: 'Alta', MEDIUM: 'Media', LOW: 'Baja' }
 
-/** Estado de un requerimiento. Cambia solo: pendiente -> en progreso (al primer avance) -> cerrado. */
+/**
+ * Estado de un requerimiento. Cambia solo: pendiente -> en progreso (al primer avance) -> cerrado (lo cierra el equipo).
+ * Un cerrado espera la conformidad del cliente: si la da, queda conforme; si lo devuelve, vuelve a estar en progreso.
+ */
 export const STATUSES = ['PENDING', 'IN_PROGRESS', 'CLOSED'] as const
 export type RequirementStatus = (typeof STATUSES)[number]
 export const STATUS_LABELS: Record<RequirementStatus, string> = { PENDING: 'Pendiente', IN_PROGRESS: 'En progreso', CLOSED: 'Cerrado' }
@@ -74,12 +77,28 @@ export interface Requirement {
   createdAt: string
   updatedAt: string
   closedAt: string | null
+  /** true si el equipo ya lo cerró y falta la conformidad del cliente. */
+  awaitingApproval: boolean
+  /** Cuándo dio el cliente su conformidad. */
+  approvedAt: string | null
+}
+
+/** Una respuesta del cliente a un requerimiento terminado: conformidad o devolución (con su motivo). */
+export interface ClientReview {
+  id: number
+  decision: 'APPROVED' | 'RETURNED'
+  comment: string | null
+  author: Person
+  createdAt: string
 }
 
 /** Un requerimiento completo, con su historial de avances, sus riesgos y su cierre. */
 export interface RequirementDetail extends Omit<Requirement, 'openRisks'> {
   closedBy: Person | null
   closureNote: string | null
+  approvedBy: Person | null
+  /** Conformidades y devoluciones del cliente, de la más reciente a la más antigua. */
+  reviews: ClientReview[]
   updates: ProgressUpdate[]
   risks: Risk[]
 }
@@ -118,6 +137,8 @@ export interface RequirementFilters extends PageParams {
   to?: string
   /** Solo los de este proyecto. Vacío = todos los proyectos que la persona puede ver. */
   projectId?: number
+  /** true = solo los cerrados que esperan la conformidad del cliente. */
+  awaitingApproval?: boolean
 }
 
 export interface FeedFilters extends PageParams {

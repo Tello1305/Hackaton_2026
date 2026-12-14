@@ -54,7 +54,7 @@ pedir algo de otro proyecto devuelve 403.
 | GET    | `/api/projects/{id}` | Un proyecto |
 | POST   | `/api/projects` | Crear `{name, client?, description?, memberIds?}` (ADMIN) |
 | PUT    | `/api/projects/{id}` | Editar `{name, client?, description?, memberIds?, archived?}` (ADMIN) |
-| GET    | `/api/requirements?projectId=&search=&status=&priority=&from=&to=&page=0&size=10` | Lista paginada de requerimientos de los proyectos visibles. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
+| GET    | `/api/requirements?projectId=&search=&status=&priority=&awaitingApproval=&from=&to=&page=0&size=10` | Lista paginada de requerimientos de los proyectos visibles. `awaitingApproval=true` deja solo los cerrados que esperan la conformidad del cliente. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
 | GET    | `/api/requirements/overview?projectId=` | Cifras de un proyecto, o de todos los visibles sumados: totales por estado, avance promedio y riesgos abiertos |
 | GET    | `/api/requirements/overview/projects` | Las mismas cifras, una fila por proyecto visible |
 | GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre |
@@ -66,7 +66,9 @@ pedir algo de otro proyecto devuelve 403.
 | PUT    | `/api/risks/{id}/mitigate` | Marcar un riesgo como mitigado `{mitigation?}` (ADMIN y SUPERVISOR) |
 | DELETE | `/api/progress/{id}` | Eliminar un avance con sus evidencias; el requerimiento vuelve al porcentaje del avance anterior. No si está cerrado (ADMIN) |
 | DELETE | `/api/risks/{id}` | Eliminar un riesgo. No si el requerimiento está cerrado (ADMIN) |
-| POST   | `/api/requirements/{id}/close` | Cerrar `{note?}` (ADMIN y SUPERVISOR) |
+| POST   | `/api/requirements/{id}/close` | Cerrar `{note?}`; queda esperando la conformidad del cliente (ADMIN y SUPERVISOR) |
+| POST   | `/api/requirements/{id}/approve` | Dar la conformidad a un requerimiento cerrado `{comment?}`. Una sola vez (USER y ADMIN) |
+| POST   | `/api/requirements/{id}/return` | Devolverlo al equipo `{reason}`; vuelve a estar en progreso (USER y ADMIN) |
 | GET    | `/api/progress?projectId=&from=&to=&page=0&size=20` | Avances de los proyectos visibles entre dos fechas |
 | GET    | `/api/requirements/export?projectId=&search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
 | GET    | `/api/reports?projectId=&page=0&size=10` | Reportes de avance de los proyectos visibles, del más reciente al más antiguo |

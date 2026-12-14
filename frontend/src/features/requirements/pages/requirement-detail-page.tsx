@@ -15,8 +15,10 @@ import { errorMessage } from '@/lib/api-error'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { PriorityBadge, StatusBadge } from '../components/badges'
 import { CloseDialog } from '../components/close-dialog'
+import { ConformityHistory, ConformityRequest } from '../components/conformity'
 import { ProgressForm } from '../components/progress-form'
 import { RequirementFormDialog } from '../components/requirement-form-dialog'
+import { ReviewDialog } from '../components/review-dialog'
 import { RiskPanel } from '../components/risk-panel'
 import { UpdateTimeline } from '../components/update-timeline'
 import { useRequirement, useRequirementMutations } from '../hooks'
@@ -31,6 +33,7 @@ export function RequirementDetailPage() {
   const [closing, setClosing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [deletingUpdate, setDeletingUpdate] = useState<ProgressUpdate | null>(null)
+  const [reviewing, setReviewing] = useState<'approve' | 'return' | null>(null)
   const navigate = useNavigate()
   const { remove, removeProgress } = useRequirementMutations()
 
@@ -70,6 +73,8 @@ export function RequirementDetailPage() {
   const isTeam = hasRole('ADMIN', 'SUPERVISOR')
   const canEdit = !isClosed && (isTeam || data.createdBy.id === user?.id)
   const canManage = !isClosed && isTeam
+  // La conformidad es del cliente; la gerencia puede registrarla en su nombre. Quien hizo el trabajo no lo aprueba.
+  const canReview = hasRole('USER', 'ADMIN')
   // Borrar es solo para la gerencia, también si el requerimiento ya está cerrado
   const canDelete = hasRole('ADMIN')
   // Un avance o un riesgo suelto solo se borra mientras el requerimiento sigue abierto: al cerrarlo, su historial se conserva
@@ -108,7 +113,7 @@ export function RequirementDetailPage() {
           </p>
           <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">{data.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <StatusBadge status={data.status} />
+            <StatusBadge status={data.status} awaitingApproval={data.awaitingApproval} approved={data.approvedAt !== null} />
             <PriorityBadge priority={data.priority} />
             <span className="text-sm text-muted">
               Registrado por {data.createdBy.name} el {formatDate(data.createdAt)}
@@ -138,6 +143,10 @@ export function RequirementDetailPage() {
           </div>
         )}
       </header>
+
+      {data.awaitingApproval && (
+        <ConformityRequest requirement={data} canReview={canReview} onApprove={() => setReviewing('approve')} onReturn={() => setReviewing('return')} />
+      )}
 
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="space-y-5">
@@ -188,12 +197,14 @@ export function RequirementDetailPage() {
               <p className="mt-3 text-sm text-muted">Ya no admite avances, riesgos ni cambios. Su historial se conserva.</p>
             </Card>
           )}
+          <ConformityHistory requirement={data} />
           <RiskPanel requirementId={data.id} risks={data.risks} canManage={canManage} canDelete={canDeleteHistory} />
         </div>
       </div>
 
       <RequirementFormDialog open={editing} onOpenChange={setEditing} requirement={data} />
       <CloseDialog open={closing} onOpenChange={setClosing} requirement={data} />
+      <ReviewDialog mode={reviewing} onClose={() => setReviewing(null)} requirement={data} />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

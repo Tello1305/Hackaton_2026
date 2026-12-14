@@ -94,6 +94,7 @@ public class RequirementInsightsService {
                 count(all, RequirementStatus.PENDING),
                 count(all, RequirementStatus.IN_PROGRESS),
                 count(all, RequirementStatus.CLOSED),
+                all.stream().filter(Requirement::isAwaitingApproval).count(),
                 (int) Math.round(open.stream().mapToInt(Requirement::getProgress).average().orElse(0)),
                 openRisks.values().stream().mapToLong(Long::longValue).sum(),
                 open.stream()

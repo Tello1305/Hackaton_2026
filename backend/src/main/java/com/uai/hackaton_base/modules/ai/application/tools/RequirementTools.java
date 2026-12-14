@@ -12,7 +12,9 @@ import com.uai.hackaton_base.modules.requirements.application.dto.ProjectOvervie
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementDetailResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.ReviewResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.RiskResponse;
+import com.uai.hackaton_base.modules.requirements.domain.ReviewDecision;
 import com.uai.hackaton_base.modules.requirements.domain.Priority;
 import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
 import com.uai.hackaton_base.modules.requirements.domain.RiskStatus;
@@ -155,7 +157,7 @@ public class RequirementTools {
     }
 
     @Tool(description = """
-            Detalle completo de un requerimiento: proyecto, descripción, prioridad, estado, porcentaje de avance,             quién lo pidió, sus últimos avances con fecha y autor, sus riesgos y los datos de su cierre.             Úsala cuando pregunten por un requerimiento concreto, por ejemplo "cómo va REQ-012".""")
+            Detalle completo de un requerimiento: proyecto, descripción, prioridad, estado, porcentaje de avance,             quién lo pidió, sus últimos avances con fecha y autor, sus riesgos, los datos de su cierre y la conformidad             del cliente (si ya la dio, si está pendiente o si lo devolvió y por qué).             Úsala cuando pregunten por un requerimiento concreto, por ejemplo "cómo va REQ-012".""")
     public Object verRequerimiento(
             @ToolParam(description = "Código del requerimiento, por ejemplo REQ-012 (también vale solo el número)") String codigo,
             ToolContext context
@@ -177,7 +179,9 @@ public class RequirementTools {
                     detail.risks().stream().map(this::line).toList(),
                     format(detail.closedAt()),
                     detail.closedBy() == null ? null : detail.closedBy().name(),
-                    detail.closureNote());
+                    detail.closureNote(),
+                    conformityOf(detail),
+                    detail.reviews().stream().map(this::line).toList());
         } catch (ResourceNotFoundException | AccessDeniedException ex) {
             // Si existe pero es de un proyecto ajeno, se responde igual que si no existiera
             return new Aviso("No existe ningún requerimiento con el código " + shown + " en tus proyectos");
@@ -277,7 +281,11 @@ public class RequirementTools {
 
     public record Detalle(String codigo, String titulo, String proyecto, String descripcion, String prioridad, String estado,
                           int avance, String pedidoPor, String registrado, int totalDeAvances, List<Avance> ultimosAvances,
-                          List<Riesgo> riesgos, String cerradoEl, String cerradoPor, String notaDeCierre) {
+                          List<Riesgo> riesgos, String cerradoEl, String cerradoPor, String notaDeCierre,
+                          String conformidadDelCliente, List<RespuestaDelCliente> respuestasDelCliente) {
+    }
+
+    public record RespuestaDelCliente(String fecha, String decision, String comentario, String autor) {
     }
 
     public record Reporte(String nombre, String proyecto, String desde, String hasta, int avances, int requerimientosConAvance,
@@ -327,6 +335,22 @@ public class RequirementTools {
     private Avance line(ProgressUpdateResponse update) {
         return new Avance(format(update.createdAt()), update.requirementCode() + " " + update.requirementTitle(),
                 update.projectName(), update.author().name(), update.percent(), update.description(), update.evidences().size());
+    }
+
+    /** Solo aplica a los requerimientos que el equipo ya cerró. */
+    private String conformityOf(RequirementDetailResponse detail) {
+        if (detail.closedAt() == null) {
+            return null;
+        }
+        return detail.approvedAt() == null
+                ? "Pendiente: el cliente todavía no ha dado su conformidad"
+                : "Conforme desde el " + format(detail.approvedAt()) + ", dada por " + detail.approvedBy().name();
+    }
+
+    private RespuestaDelCliente line(ReviewResponse review) {
+        return new RespuestaDelCliente(format(review.createdAt()),
+                review.decision() == ReviewDecision.APPROVED ? "Dio su conformidad" : "Lo devolvió al equipo",
+                review.comment(), review.author().name());
     }
 
     private Riesgo line(RiskResponse risk) {

@@ -148,6 +148,10 @@ class RequirementDatesAndExportTest extends RequirementTestSupport {
             assertThat(closedRow.getCell(11).getLocalDateTimeCellValue()).isNotNull();
             assertThat(closedRow.getCell(12).getStringCellValue()).isEqualTo("Administrador");
             assertThat(closedRow.getCell(13).getStringCellValue()).isEqualTo("Conforme");
+            // Cerrado por el equipo, todavía sin la conformidad del cliente
+            assertThat(requirements.getRow(0).getCell(15).getStringCellValue()).isEqualTo("Conformidad del cliente");
+            assertThat(closedRow.getCell(15).getStringCellValue()).isEqualTo("Pendiente");
+            assertThat(firstRow.getCell(15).getStringCellValue()).isEmpty();
 
             // Cada avance sale con su requerimiento y el enlace a su evidencia
             Sheet updates = workbook.getSheet("Avances");

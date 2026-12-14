@@ -26,7 +26,13 @@ import { useRequirements } from '../hooks'
 import { PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, type DateRange, type Priority, type Requirement, type RequirementStatus } from '../types'
 
 const ALL = 'ALL'
-const statusOptions = [{ value: ALL, label: 'Todos los estados' }, ...STATUSES.map((status) => ({ value: status, label: STATUS_LABELS[status] }))]
+// "Espera conformidad" no es un estado más del backend: son los cerrados que el cliente todavía no ha respondido
+const AWAITING = 'AWAITING'
+const statusOptions = [
+  { value: ALL, label: 'Todos los estados' },
+  ...STATUSES.map((status) => ({ value: status, label: STATUS_LABELS[status] })),
+  { value: AWAITING, label: 'Espera conformidad' },
+]
 const priorityOptions = [{ value: ALL, label: 'Todas las prioridades' }, ...PRIORITIES.map((priority) => ({ value: priority, label: `Prioridad ${PRIORITY_LABELS[priority].toLowerCase()}` }))]
 
 const columns: ColumnDef<Requirement>[] = [
@@ -42,7 +48,7 @@ const columns: ColumnDef<Requirement>[] = [
   },
   { id: 'project', header: 'Proyecto', enableSorting: false, cell: ({ row }) => <span className="text-muted">{row.original.project?.name ?? 'Sin proyecto'}</span> },
   { header: 'Prioridad', accessorKey: 'priority', enableSorting: false, cell: ({ row }) => <PriorityBadge priority={row.original.priority} /> },
-  { header: 'Estado', accessorKey: 'status', enableSorting: false, cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+  { header: 'Estado', accessorKey: 'status', enableSorting: false, cell: ({ row }) => <StatusBadge status={row.original.status} awaitingApproval={row.original.awaitingApproval} approved={row.original.approvedAt !== null} /> },
   {
     header: 'Avance',
     accessorKey: 'progress',
@@ -87,7 +93,8 @@ export function RequirementsPage() {
   const filters = useMemo(
     () => ({
       search: search.trim() || undefined,
-      status: status === ALL ? undefined : (status as RequirementStatus),
+      status: status === ALL || status === AWAITING ? undefined : (status as RequirementStatus),
+      awaitingApproval: status === AWAITING ? true : undefined,
       priority: priority === ALL ? undefined : (priority as Priority),
       from: dates.from || undefined,
       to: dates.to || undefined,
@@ -133,7 +140,13 @@ export function RequirementsPage() {
         }
       />
 
-      <OverviewStrip projectId={projectIdOf(project)} />
+      <OverviewStrip
+        projectId={projectIdOf(project)}
+        onShowAwaiting={() => {
+          setStatus(AWAITING)
+          setPage(0)
+        }}
+      />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-3">

@@ -10,6 +10,9 @@ export const requirementsApi = {
   create: (input: RequirementInput) => api.post<RequirementDetail>('/requirements', input),
   update: (id: number, input: RequirementInput) => api.put<RequirementDetail>(`/requirements/${id}`, input),
   close: (id: number, note: string) => api.post<RequirementDetail>(`/requirements/${id}/close`, { note }),
+  /** El cliente da su conformidad a un requerimiento cerrado, o lo devuelve al equipo diciendo qué falta. */
+  approve: (id: number, comment: string) => api.post<RequirementDetail>(`/requirements/${id}/approve`, { comment }),
+  returnToTeam: (id: number, reason: string) => api.post<RequirementDetail>(`/requirements/${id}/return`, { reason }),
   /** Borra el requerimiento con sus avances, evidencias y riesgos. Solo la gerencia. */
   remove: (id: number) => api.delete(`/requirements/${id}`),
 

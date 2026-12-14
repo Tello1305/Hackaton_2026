@@ -4,6 +4,12 @@ import com.uai.hackaton_base.modules.projects.application.ProjectAccessService;
 import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
 import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.ApproveRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.ReturnRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.ReviewResponse;
+import com.uai.hackaton_base.modules.requirements.domain.ClientReview;
+import com.uai.hackaton_base.modules.requirements.domain.ReviewDecision;
+import com.uai.hackaton_base.modules.requirements.infrastructure.ClientReviewRepository;
 import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
 import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
@@ -60,6 +66,8 @@ import java.util.UUID;
  *  - Cada avance pertenece a un requerimiento y deja su porcentaje (0 a 100) como el avance actual.
  *  - Los avances y los riesgos son el historial: no se editan. Solo la gerencia puede borrar uno registrado por error,
  *    y nunca en un requerimiento cerrado.
+ *  - Al cerrarlo el equipo, queda esperando la conformidad del cliente: la da (y ya es definitivo) o lo devuelve
+ *    con un motivo (y vuelve a estar en progreso).
  *  - Un requerimiento cerrado ya no admite cambios, y conserva su cierre y sus riesgos.
  */
 @Service
@@ -81,6 +89,7 @@ public class RequirementService {
     private final RequirementRepository requirementRepository;
     private final ProgressUpdateRepository progressUpdateRepository;
     private final RiskRepository riskRepository;
+    private final ClientReviewRepository reviewRepository;
     private final EvidenceRepository evidenceRepository;
     private final EvidenceContentRepository evidenceContentRepository;
     private final UserRepository userRepository;
@@ -184,6 +193,49 @@ public class RequirementService {
         return savedDetailOf(requirement);
     }
 
+    // ---------------------------------------------------------------- Conformidad del cliente
+
+    /**
+     * El cliente da su conformidad a un requerimiento que el equipo cerró. Se da una sola vez y queda registrada
+     * con su nombre y su fecha. Solo el cliente o la gerencia: quien hizo el trabajo no lo aprueba.
+     */
+    @Transactional
+    public RequirementDetailResponse approve(Long id, ApproveRequest request, User currentUser) {
+        Requirement requirement = findAwaitingApproval(id, currentUser);
+        User author = userRepository.getReferenceById(currentUser.getId());
+        reviewRepository.saveAndFlush(ClientReview.builder()
+                .requirement(requirement)
+                .decision(ReviewDecision.APPROVED)
+                .comment(request == null ? null : clean(request.comment()))
+                .author(author)
+                .build());
+        requirement.setApprovedAt(now());
+        requirement.setApprovedBy(author);
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
+    /**
+     * El cliente devuelve un requerimiento que el equipo cerró, diciendo qué falta. El requerimiento vuelve a estar
+     * en progreso (su cierre se retira) y la devolución queda en el historial.
+     */
+    @Transactional
+    public RequirementDetailResponse returnToTeam(Long id, ReturnRequest request, User currentUser) {
+        Requirement requirement = findAwaitingApproval(id, currentUser);
+        reviewRepository.saveAndFlush(ClientReview.builder()
+                .requirement(requirement)
+                .decision(ReviewDecision.RETURNED)
+                .comment(request.reason().trim())
+                .author(userRepository.getReferenceById(currentUser.getId()))
+                .build());
+        requirement.setStatus(RequirementStatus.IN_PROGRESS);
+        requirement.setClosedAt(null);
+        requirement.setClosedBy(null);
+        requirement.setClosureNote(null);
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
     /**
      * Borra un requerimiento con todo lo suyo: avances, evidencias y riesgos. No se puede deshacer.
      * Es solo para la gerencia y está pensado para lo que se registró por error.
@@ -199,6 +251,7 @@ public class RequirementService {
         evidenceContentRepository.deleteAllById(evidenceIds);
         progressUpdateRepository.deleteAll(updates);
         riskRepository.deleteAll(riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id));
+        reviewRepository.deleteAll(reviewRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id));
         requirementRepository.delete(requirement);
     }
 
@@ -352,6 +405,18 @@ public class RequirementService {
         return requirement;
     }
 
+    /** Busca un requerimiento que el equipo ya cerró y que todavía espera la respuesta del cliente. */
+    private Requirement findAwaitingApproval(Long id, User currentUser) {
+        Requirement requirement = find(id, currentUser);
+        if (!requirement.isClosed()) {
+            throw new BadRequestException("Este requerimiento todavía no está terminado: el equipo debe cerrarlo antes de pedir la conformidad");
+        }
+        if (requirement.getApprovedAt() != null) {
+            throw new BadRequestException("Este requerimiento ya tiene la conformidad del cliente");
+        }
+        return requirement;
+    }
+
     private Requirement findOpen(Long id, User currentUser) {
         Requirement requirement = find(id, currentUser);
         if (requirement.isClosed()) {
@@ -390,6 +455,11 @@ public class RequirementService {
                 requirement.getClosedAt(),
                 PersonSummary.from(requirement.getClosedBy()),
                 requirement.getClosureNote(),
+                requirement.isAwaitingApproval(),
+                requirement.getApprovedAt(),
+                PersonSummary.from(requirement.getApprovedBy()),
+                reviewRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
+                        .map(ReviewResponse::from).toList(),
                 progressUpdateRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
                         .map(ProgressUpdateResponse::from).toList(),
                 riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()

@@ -15,7 +15,7 @@ interface CloseDialogProps {
   requirement: RequirementDetail
 }
 
-/** Cierre de un requerimiento. Después de cerrarlo ya no admite avances, riesgos ni cambios. */
+/** Cierre de un requerimiento. Después de cerrarlo ya no admite avances, riesgos ni cambios, y espera la conformidad del cliente. */
 export function CloseDialog({ open, onOpenChange, requirement }: CloseDialogProps) {
   const { close } = useRequirementMutations()
   const [note, setNote] = useState('')
@@ -47,7 +47,7 @@ export function CloseDialog({ open, onOpenChange, requirement }: CloseDialogProp
       open={open}
       onOpenChange={changeOpen}
       title={`Cerrar ${requirement.code}`}
-      description="Un requerimiento cerrado ya no admite avances, riesgos ni cambios. Su historial se conserva."
+      description="Se da por terminado: ya no admite avances, riesgos ni cambios, y queda esperando la conformidad del cliente."
       footer={
         <>
           <Button variant="secondary" onClick={() => changeOpen(false)}>
@@ -65,7 +65,7 @@ export function CloseDialog({ open, onOpenChange, requirement }: CloseDialogProp
             {warnings.join(' ')} Puedes cerrarlo igual; quedará registrado así.
           </Alert>
         )}
-        <FormField label="Nota de cierre" hint="Opcional. Por ejemplo, quién dio la conformidad.">
+        <FormField label="Nota de cierre" hint="Opcional. Por ejemplo, qué se entregó y cómo puede probarlo el cliente.">
           <Textarea rows={3} maxLength={1000} value={note} onChange={(event) => setNote(event.target.value)} />
         </FormField>
       </div>
