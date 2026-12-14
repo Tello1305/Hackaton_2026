@@ -531,6 +531,13 @@ cd backend && ./mvnw test        # pruebas de sesión, permisos, requerimientos,
 cd frontend && npm run build     # comprueba tipos y genera la versión final
 ```
 
+## Burbuja de ayuda
+
+Abajo a la derecha de cada pantalla hay una burbuja con dos opciones para hacer consultas:
+**Escribir por WhatsApp** (abre el chat con el bot de n8n con un saludo ya escrito) y **Preguntar a la IA** (el asistente del sistema).
+El número del bot va en `frontend/.env`, con código de país: `VITE_WHATSAPP_BOT_NUMBER=51987654321`.
+Sin él, la opción de WhatsApp aparece desactivada.
+
 ## Próximamente: integraciones
 
 La pantalla **Integraciones** (menú lateral, solo gerencia y equipo técnico, con la etiqueta "Pronto") muestra el diseño

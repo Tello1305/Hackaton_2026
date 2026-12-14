@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
 import { prefetchMainPages } from '@/app/pages'
 import { cn } from '@/lib/utils'
+import { HelpBubble } from './help-bubble'
 import { Logo } from './logo'
 import { Sidebar } from './sidebar'
 import { UserMenu } from './user-menu'
@@ -80,6 +81,7 @@ export function AppLayout() {
           <main className="mx-auto w-full max-w-[90rem] px-4 pt-2 pb-10 sm:px-6 lg:px-8 lg:pt-6">
             <Outlet />
           </main>
+          <HelpBubble />
         </div>
       </div>
     </div>
