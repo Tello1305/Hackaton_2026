@@ -13,23 +13,23 @@
   --font-sans: 'Onest Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', 'Onest Variable', ui-sans-serif, sans-serif;
 
-  /* Superficies */
-  --color-canvas: #f2eae5; /* fondo general */
-  --color-surface: #f9f4f0; /* tarjetas */
+  /* Superficies (grises fríos, para acompañar al azul de BOSS) */
+  --color-canvas: #eef1f8; /* fondo general */
+  --color-surface: #f8f9fd; /* tarjetas */
   --color-raised: #ffffff; /* campos, píldoras y menús */
-  --color-sunken: #e9dfd8; /* pistas de progreso, zonas hundidas */
-  --color-night: #000000; /* menú lateral */
-  --color-night-soft: #1d1b1a;
+  --color-sunken: #dfe4f1; /* pistas de progreso, zonas hundidas */
+  --color-night: #0a1b9f; /* menú lateral: el azul del logo de BOSS */
+  --color-night-soft: #1b2fc0;
 
   /* Texto y líneas */
-  --color-ink: #1a1614;
-  --color-muted: #6f6660;
-  --color-line: #e3d8d0;
+  --color-ink: #10142e;
+  --color-muted: #596079;
+  --color-line: #d8ddea;
 
-  /* Marca */
-  --color-brand: #e65f2b;
-  --color-brand-strong: #c44a1a; /* para texto o fondos con texto blanco */
-  --color-brand-soft: #fbe2d7;
+  /* Marca: azul BOSS */
+  --color-brand: #2a4be6;
+  --color-brand-strong: #0f22b0; /* para texto o fondos con texto blanco */
+  --color-brand-soft: #dfe5fc;
 
   /* Estados (siempre acompañados de un icono o texto, nunca solo color) */
   --color-success: #1a7f2e;
@@ -55,7 +55,7 @@
   --radius-card: 1.125rem;
   --radius-control: 0.75rem;
 
-  --shadow-pop: 0 12px 32px -12px rgb(60 30 10 / 0.25);
+  --shadow-pop: 0 12px 32px -12px rgb(10 27 100 / 0.28);
 
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-pop-in: pop-in 160ms ease-out;

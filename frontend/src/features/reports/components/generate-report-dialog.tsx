@@ -9,6 +9,7 @@ import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MULTI_PROJECT } from '@/config/app'
 import { useProjects } from '@/features/projects/hooks'
 import { DateRangeFilter } from '@/features/requirements/components/date-range-filter'
 import type { DateRange } from '@/features/requirements/types'
@@ -35,7 +36,8 @@ export function GenerateReportDialog({ open, onOpenChange, defaultProjectId }: G
   const projects = useProjects()
   // Lo elegido a mano en esta ventana; si no se ha tocado, vale el proyecto por defecto o el único que hay
   const [chosenProject, setChosenProject] = useState<string>()
-  const onlyProjectId = projects.data?.length === 1 ? projects.data[0].id : undefined
+  // Con un solo proyecto no se pregunta: el reporte es del único que hay (o del primero, si el modo de varios proyectos está oculto)
+  const onlyProjectId = projects.data?.length === 1 || (!MULTI_PROJECT && (projects.data?.length ?? 0) > 0) ? projects.data?.[0].id : undefined
   const projectId = chosenProject ? Number(chosenProject) : (defaultProjectId ?? onlyProjectId)
   const [name, setName] = useState('')
   const [mode, setMode] = useState<Mode>('sinceLast')
@@ -90,7 +92,7 @@ export function GenerateReportDialog({ open, onOpenChange, defaultProjectId }: G
       }
     >
       <div className="space-y-5 pb-2">
-        {(projects.data?.length ?? 0) > 1 && (
+        {MULTI_PROJECT && (projects.data?.length ?? 0) > 1 && (
           <FormField label="Proyecto">
             <Select
               options={(projects.data ?? []).map((project) => ({ value: String(project.id), label: project.name }))}
@@ -111,7 +113,7 @@ export function GenerateReportDialog({ open, onOpenChange, defaultProjectId }: G
               <input type="radio" name="report-period" checked={mode === 'sinceLast'} onChange={() => setMode('sinceLast')} className="mt-1 accent-brand-strong" />
               <span>
                 <span className="block text-sm font-medium">Desde el último reporte</span>
-                <span className="block text-sm text-muted">Continúa donde terminó el anterior de este proyecto: nada queda fuera ni se repite.</span>
+                <span className="block text-sm text-muted">Continúa donde terminó el anterior: nada queda fuera ni se repite.</span>
               </span>
             </label>
             <div className="rounded-control bg-canvas px-4 py-3">
@@ -130,7 +132,7 @@ export function GenerateReportDialog({ open, onOpenChange, defaultProjectId }: G
 
         <div aria-live="polite">
           {projectId === undefined ? (
-            <p className="text-sm text-muted">Elige el proyecto del que quieres el reporte.</p>
+            <p className="text-sm text-muted">{MULTI_PROJECT ? 'Elige el proyecto del que quieres el reporte.' : 'Tu cuenta todavía no tiene acceso para generar reportes.'}</p>
           ) : datesMissing ? (
             <p className="text-sm text-muted">Elige al menos una fecha.</p>
           ) : preview.isPending ? (

@@ -10,6 +10,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MULTI_PROJECT } from '@/config/app'
 import { useAuth } from '@/features/auth/auth-context'
 import { PriorityBadge, RiskLevelBadge } from '@/features/requirements/components/badges'
 import { ExportButton } from '@/features/requirements/components/export-button'
@@ -111,7 +112,7 @@ export function ReportDetailPage() {
 
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 lg:pr-72 print:pr-0">
         <div className="min-w-0">
-          {data.project && (
+          {MULTI_PROJECT && data.project && (
             <p className="text-sm text-muted">
               {data.project.name}
               {data.project.client && ` · Cliente: ${data.project.client}`}

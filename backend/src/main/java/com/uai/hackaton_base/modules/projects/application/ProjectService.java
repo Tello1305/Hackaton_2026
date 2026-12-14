@@ -5,10 +5,12 @@ import com.uai.hackaton_base.modules.projects.application.dto.ProjectResponse;
 import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.projects.domain.ProjectStatus;
 import com.uai.hackaton_base.modules.projects.infrastructure.ProjectRepository;
+import com.uai.hackaton_base.modules.users.application.UserDeletingEvent;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
 import com.uai.hackaton_base.shared.exception.BadRequestException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,5 +91,14 @@ public class ProjectService {
 
     private static String clean(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    /** Cuando se va a eliminar una cuenta, deja de ser miembro de sus proyectos (si no, la base de datos impide borrarla). */
+    @EventListener
+    @Transactional
+    public void onUserDeleting(UserDeletingEvent event) {
+        List<Long> projectIds = projectRepository.findIdsByMember(event.userId());
+        projectRepository.findByIdInOrderByNameAsc(projectIds)
+                .forEach(project -> project.getMembers().removeIf(member -> member.getId().equals(event.userId())));
     }
 }

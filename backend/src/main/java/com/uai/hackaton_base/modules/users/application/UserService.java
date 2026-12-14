@@ -1,6 +1,7 @@
 package com.uai.hackaton_base.modules.users.application;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
 import com.uai.hackaton_base.modules.users.application.dto.PasswordResetRequest;
 import com.uai.hackaton_base.modules.users.application.dto.UserCreateRequest;
 import com.uai.hackaton_base.modules.users.application.dto.UserResponse;
@@ -131,7 +132,16 @@ public class UserService {
         if (user.getRole() == Role.ADMIN && user.isActive()) {
             ensureAnotherActiveAdminExists();
         }
-        userRepository.delete(user);
+        // Antes de borrar, los demás módulos sueltan lo que ata a la cuenta (su lugar en los proyectos)
+        events.publishEvent(new UserDeletingEvent(user.getId()));
+        try {
+            userRepository.delete(user);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            // Lo que registró (requerimientos, avances, riesgos, reportes) lleva su nombre: no se puede quedar sin autor
+            throw new BadRequestException(
+                    "Esta persona ya registró requerimientos, avances, riesgos o reportes. Elimina primero lo que registró, o desactiva su cuenta.");
+        }
     }
 
     private void ensureAnotherActiveAdminExists() {

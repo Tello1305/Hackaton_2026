@@ -58,7 +58,8 @@ import java.util.UUID;
 /**
  * Reglas de los requerimientos:
  *  - Cada avance pertenece a un requerimiento y deja su porcentaje (0 a 100) como el avance actual.
- *  - Los avances y los riesgos nunca se borran: son el historial.
+ *  - Los avances y los riesgos son el historial: no se editan. Solo la gerencia puede borrar uno registrado por error,
+ *    y nunca en un requerimiento cerrado.
  *  - Un requerimiento cerrado ya no admite cambios, y conserva su cierre y sus riesgos.
  */
 @Service
@@ -252,6 +253,29 @@ public class RequirementService {
         return savedDetailOf(requirement);
     }
 
+    /**
+     * Borra un avance con sus evidencias. El requerimiento vuelve al porcentaje del avance anterior
+     * (o a 0 y "pendiente" si no queda ninguno). Solo para la gerencia: sirve para corregir lo registrado por error.
+     */
+    @Transactional
+    public RequirementDetailResponse deleteProgress(Long updateId, User currentUser) {
+        ProgressUpdate update = progressUpdateRepository.findById(updateId)
+                .orElseThrow(() -> new ResourceNotFoundException("Avance", updateId));
+        Requirement requirement = update.getRequirement();
+        projectAccess.requireAccess(requirement.getProject(), currentUser);
+        requireHistoryOpen(requirement);
+
+        evidenceContentRepository.deleteAllById(update.getEvidences().stream().map(Evidence::getId).toList());
+        progressUpdateRepository.delete(update);
+        progressUpdateRepository.flush();
+
+        List<ProgressUpdate> remaining = progressUpdateRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(requirement.getId());
+        requirement.setProgress(remaining.isEmpty() ? 0 : remaining.get(0).getPercent());
+        requirement.setStatus(remaining.isEmpty() ? RequirementStatus.PENDING : RequirementStatus.IN_PROGRESS);
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
     // ---------------------------------------------------------------- Riesgos
 
     @Transactional
@@ -290,6 +314,21 @@ public class RequirementService {
         return RiskResponse.from(risk);
     }
 
+    /** Borra un riesgo, abierto o mitigado. Solo para la gerencia: sirve para corregir lo registrado por error. */
+    @Transactional
+    public RequirementDetailResponse deleteRisk(Long riskId, User currentUser) {
+        Risk risk = riskRepository.findById(riskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Riesgo", riskId));
+        Requirement requirement = risk.getRequirement();
+        projectAccess.requireAccess(requirement.getProject(), currentUser);
+        requireHistoryOpen(requirement);
+
+        riskRepository.delete(risk);
+        riskRepository.flush();
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
     // ---------------------------------------------------------------- Apoyo
 
     /** Cuántos riesgos abiertos tiene cada uno de estos requerimientos. */
@@ -319,6 +358,14 @@ public class RequirementService {
             throw new BadRequestException(CLOSED_MESSAGE);
         }
         return requirement;
+    }
+
+    /** El historial de un requerimiento cerrado se conserva entero: no se le quitan avances ni riesgos sueltos. */
+    private static void requireHistoryOpen(Requirement requirement) {
+        if (requirement.isClosed()) {
+            throw new BadRequestException(
+                    "Este requerimiento ya está cerrado y su historial se conserva. Si fue una prueba, elimina el requerimiento completo.");
+        }
     }
 
     /** Guarda los cambios pendientes y devuelve el requerimiento tal como quedó en la base de datos. */

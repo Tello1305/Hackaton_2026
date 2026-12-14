@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
+import { MULTI_PROJECT } from '@/config/app'
 import { useAuth } from '@/features/auth/auth-context'
 import { errorMessage } from '@/lib/api-error'
 import { formatDate, formatDateTime } from '@/lib/format'
@@ -19,6 +20,7 @@ import { RequirementFormDialog } from '../components/requirement-form-dialog'
 import { RiskPanel } from '../components/risk-panel'
 import { UpdateTimeline } from '../components/update-timeline'
 import { useRequirement, useRequirementMutations } from '../hooks'
+import type { ProgressUpdate } from '../types'
 
 /** Un requerimiento completo: su avance, el historial con evidencias, sus riesgos y su cierre. */
 export function RequirementDetailPage() {
@@ -28,8 +30,9 @@ export function RequirementDetailPage() {
   const [editing, setEditing] = useState(false)
   const [closing, setClosing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [deletingUpdate, setDeletingUpdate] = useState<ProgressUpdate | null>(null)
   const navigate = useNavigate()
-  const { remove } = useRequirementMutations()
+  const { remove, removeProgress } = useRequirementMutations()
 
   const backLink = (
     <Link to="/requerimientos" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
@@ -69,6 +72,19 @@ export function RequirementDetailPage() {
   const canManage = !isClosed && isTeam
   // Borrar es solo para la gerencia, también si el requerimiento ya está cerrado
   const canDelete = hasRole('ADMIN')
+  // Un avance o un riesgo suelto solo se borra mientras el requerimiento sigue abierto: al cerrarlo, su historial se conserva
+  const canDeleteHistory = canDelete && !isClosed
+
+  const confirmDeleteUpdate = async () => {
+    if (!deletingUpdate) return
+    try {
+      await removeProgress.mutateAsync(deletingUpdate.id)
+      toast.success('Avance eliminado')
+      setDeletingUpdate(null)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
 
   const confirmDelete = async () => {
     try {
@@ -88,7 +104,7 @@ export function RequirementDetailPage() {
         <div className="min-w-0">
           <p className="text-sm text-muted">
             <span className="tabular">{data.code}</span>
-            {data.project && ` · ${data.project.name}`}
+            {MULTI_PROJECT && data.project && ` · ${data.project.name}`}
           </p>
           <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">{data.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -154,7 +170,7 @@ export function RequirementDetailPage() {
                 description={canManage ? 'Registra el primero con el formulario de arriba.' : 'Cuando el equipo registre un avance, aparecerá aquí con sus evidencias.'}
               />
             ) : (
-              <UpdateTimeline updates={data.updates} />
+              <UpdateTimeline updates={data.updates} onDelete={canDeleteHistory ? setDeletingUpdate : undefined} />
             )}
           </Card>
         </div>
@@ -172,7 +188,7 @@ export function RequirementDetailPage() {
               <p className="mt-3 text-sm text-muted">Ya no admite avances, riesgos ni cambios. Su historial se conserva.</p>
             </Card>
           )}
-          <RiskPanel requirementId={data.id} risks={data.risks} canManage={canManage} />
+          <RiskPanel requirementId={data.id} risks={data.risks} canManage={canManage} canDelete={canDeleteHistory} />
         </div>
       </div>
 
@@ -187,6 +203,16 @@ export function RequirementDetailPage() {
         destructive
         loading={remove.isPending}
         onConfirm={confirmDelete}
+      />
+      <ConfirmDialog
+        open={deletingUpdate !== null}
+        onOpenChange={(open) => !open && setDeletingUpdate(null)}
+        title="Eliminar avance"
+        description={`Se borrará el avance del ${deletingUpdate?.percent ?? 0}% con sus evidencias, y el requerimiento volverá al porcentaje del avance anterior. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar avance"
+        destructive
+        loading={removeProgress.isPending}
+        onConfirm={confirmDeleteUpdate}
       />
     </>
   )

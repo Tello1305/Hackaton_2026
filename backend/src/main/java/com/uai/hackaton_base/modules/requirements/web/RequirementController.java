@@ -185,6 +185,14 @@ public class RequirementController {
                 requirementService.addProgress(id, description, percent, files, currentUser)));
     }
 
+    /** Borra un avance con sus evidencias. Solo la gerencia; el requerimiento vuelve al porcentaje del avance anterior. */
+    @DeleteMapping("/progress/{updateId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> deleteProgress(
+            @PathVariable Long updateId, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Avance eliminado", requirementService.deleteProgress(updateId, currentUser)));
+    }
+
     // ---------------------------------------------------------------- Riesgos
 
     @PostMapping("/requirements/{id}/risks")
@@ -204,5 +212,13 @@ public class RequirementController {
             @Valid @RequestBody(required = false) MitigateRequest request,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.ok("Riesgo mitigado", requirementService.mitigateRisk(riskId, request, currentUser)));
+    }
+
+    /** Borra un riesgo. Solo la gerencia. */
+    @DeleteMapping("/risks/{riskId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> deleteRisk(
+            @PathVariable Long riskId, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Riesgo eliminado", requirementService.deleteRisk(riskId, currentUser)));
     }
 }

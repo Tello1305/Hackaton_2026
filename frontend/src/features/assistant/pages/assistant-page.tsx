@@ -10,7 +10,7 @@ import { ChatMessage } from '../components/chat-message'
 import { useChat } from '../use-chat'
 
 /** Preguntas de ejemplo. Cada una usa una de las consultas del asistente (backend: modules/ai/application/tools). */
-const SUGGESTIONS = ['¿Cómo van mis proyectos?', '¿Qué se avanzó esta semana?', '¿Qué riesgos siguen abiertos?', '¿Cómo va REQ-001?']
+const SUGGESTIONS = ['¿Cómo va el proyecto?', '¿Qué se avanzó esta semana?', '¿Qué riesgos siguen abiertos?', '¿Cómo va REQ-001?']
 
 export function AssistantPage() {
   const { messages, sending, send, stop, reset } = useChat()
@@ -66,7 +66,7 @@ export function AssistantPage() {
                 <Sparkles className="size-5" aria-hidden />
               </span>
               <p className="mt-4 font-display text-xl font-semibold">¿Qué quieres saber?</p>
-              <p className="mt-1 max-w-md text-sm text-muted">El asistente responde con los datos reales de tus proyectos: requerimientos, avances, riesgos y reportes. Solo consulta; no registra ni cambia nada.</p>
+              <p className="mt-1 max-w-md text-sm text-muted">El asistente responde con los datos reales de BOSS: requerimientos, avances, riesgos y reportes. Solo consulta; no registra ni cambia nada.</p>
               <ul className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <li key={suggestion}>

@@ -10,16 +10,17 @@ interface AuthLayoutProps {
   footer: ReactNode
 }
 
-/** Marco de las pantallas sin sesión (login y registro): panel oscuro de marca + formulario. */
+/** Marco de las pantallas sin sesión (login y registro): panel azul de BOSS + formulario. */
 export function AuthLayout({ title, description, children, footer }: AuthLayoutProps) {
   return (
     <div className="grid min-h-dvh bg-night lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <aside className="relative hidden overflow-hidden p-10 text-white lg:flex lg:flex-col lg:justify-between">
-        <Logo onDark />
-        <svg viewBox="0 0 400 400" className="pointer-events-none absolute top-1/2 -right-44 w-[30rem] -translate-y-[60%]" aria-hidden>
-          <circle cx="200" cy="200" r="150" fill="none" stroke="var(--color-brand)" strokeWidth="70" strokeDasharray="118 39" />
-        </svg>
-        <p className="relative max-w-sm font-display text-4xl leading-[1.1] font-semibold tracking-tight">{APP_TAGLINE}</p>
+      {/* El mismo degradado del logo de BOSS: azul que vira a violeta hacia la esquina inferior */}
+      <aside className="relative hidden overflow-hidden bg-linear-to-br from-night from-55% to-[#2a1791] p-10 text-white lg:flex lg:flex-col lg:justify-between">
+        <Logo onDark large />
+        <div className="relative max-w-md">
+          <p className="font-display text-4xl leading-[1.1] font-semibold tracking-tight">{APP_TAGLINE}</p>
+          <p className="mt-4 text-white/75">Requerimientos, avances con evidencias, riesgos y reportes de despliegue, en un solo lugar.</p>
+        </div>
       </aside>
       <main className="flex items-center justify-center bg-canvas px-5 py-10 lg:rounded-l-[2rem]">
         <div className="w-full max-w-sm">

@@ -23,7 +23,8 @@ import java.util.List;
 
 /**
  * Un avance: qué se hizo en un requerimiento, en qué porcentaje quedó y sus evidencias.
- * Los avances no se editan ni se borran: juntos son el historial del requerimiento.
+ * Los avances no se editan: juntos son el historial del requerimiento. Solo la gerencia puede borrar uno
+ * registrado por error.
  */
 @Getter
 @Setter

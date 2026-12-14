@@ -21,7 +21,7 @@ import java.time.Instant;
 
 /**
  * Un riesgo de un requerimiento: algo que puede retrasarlo o impedirlo.
- * Los riesgos no se borran: se marcan como mitigados y quedan en el historial.
+ * Un riesgo resuelto se marca como mitigado y queda en el historial. Solo la gerencia puede borrar uno registrado por error.
  */
 @Getter
 @Setter
