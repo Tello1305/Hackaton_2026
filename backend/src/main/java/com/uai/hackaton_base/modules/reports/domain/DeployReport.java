@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.reports.domain;
 
+import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.shared.domain.BaseEntity;
 import jakarta.persistence.Column;
@@ -29,10 +30,19 @@ import java.time.Instant;
 @Builder
 @Entity
 @Table(name = "deploy_reports", indexes = {
+        @Index(name = "idx_deploy_reports_project", columnList = "project_id, period_end"),
         @Index(name = "idx_deploy_reports_period_end", columnList = "period_end"),
         @Index(name = "idx_deploy_reports_created_by", columnList = "created_by_id")
 })
 public class DeployReport extends BaseEntity {
+
+    /**
+     * Proyecto del que trata el reporte. Todo reporte tiene uno: lo exige el backend al generarlo.
+     * En la base la columna admite vacío solo para poder añadirla a una tabla que ya tenía datos.
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "project_id")
+    private Project project;
 
     @Column(nullable = false, length = 150)
     private String name;

@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.requirements.infrastructure;
 
+import java.util.Collection;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -16,18 +17,22 @@ public interface RequirementRepository extends JpaRepository<Requirement, Long>,
 
     // Trae también a quien lo registró, para no ir a buscarlo fila por fila
     @Override
-    @EntityGraph(attributePaths = "createdBy")
+    @EntityGraph(attributePaths = {"createdBy", "project"})
     Page<Requirement> findAll(Specification<Requirement> spec, Pageable pageable);
 
     @Override
-    @EntityGraph(attributePaths = "createdBy")
+    @EntityGraph(attributePaths = {"createdBy", "project"})
     List<Requirement> findAll(Specification<Requirement> spec, Sort sort);
 
-    /** Requerimientos cerrados dentro de un periodo. */
-    @EntityGraph(attributePaths = "closedBy")
-    List<Requirement> findByClosedAtGreaterThanEqualAndClosedAtLessThanOrderByClosedAtAscIdAsc(Instant start, Instant end);
+    /** Todos los requerimientos de unos proyectos, para las vistas de conjunto. */
+    @EntityGraph(attributePaths = "project")
+    List<Requirement> findByProjectIdInOrderByIdAsc(Collection<Long> projectIds);
 
-    /** Requerimientos registrados dentro de un periodo. */
+    /** Requerimientos de un proyecto cerrados dentro de un periodo. */
+    @EntityGraph(attributePaths = "closedBy")
+    List<Requirement> findByProjectIdAndClosedAtGreaterThanEqualAndClosedAtLessThanOrderByClosedAtAscIdAsc(Long projectId, Instant start, Instant end);
+
+    /** Requerimientos de un proyecto registrados dentro de un periodo. */
     @EntityGraph(attributePaths = "createdBy")
-    List<Requirement> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(Instant start, Instant end);
+    List<Requirement> findByProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(Long projectId, Instant start, Instant end);
 }

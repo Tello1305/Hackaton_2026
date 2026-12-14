@@ -9,6 +9,9 @@ import java.time.LocalDate;
  * Sin fechas, el reporte cubre desde donde terminó el reporte anterior hasta este momento.
  */
 public record ReportRequest(
+        /** Proyecto del que se genera el reporte. Obligatorio. */
+        Long projectId,
+
         @Size(max = 150, message = "El nombre admite hasta 150 caracteres")
         String name,
         LocalDate from,

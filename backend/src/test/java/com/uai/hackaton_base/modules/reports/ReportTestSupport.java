@@ -11,18 +11,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Atajos para las pruebas de reportes. */
 abstract class ReportTestSupport extends ApiTestSupport {
 
-    protected String tokenFor(String email, String role) throws Exception {
-        mockMvc.perform(json(withToken(post("/api/users"), adminToken()), """
-                        {"name": "Persona %s", "email": "%s", "password": "clave123", "role": "%s"}
-                        """.formatted(role, email, role)))
-                .andExpect(status().isCreated());
-        return loginAndGetToken(email, "clave123");
-    }
-
     protected Integer createRequirement(String token, String title) throws Exception {
         String body = mockMvc.perform(json(withToken(post("/api/requirements"), token), """
-                        {"title": "%s", "description": "Detalle", "priority": "HIGH"}
-                        """.formatted(title)))
+                        {"projectId": %d, "title": "%s", "description": "Detalle", "priority": "HIGH"}
+                        """.formatted(projectId(), title)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.data.id");
@@ -45,7 +37,10 @@ abstract class ReportTestSupport extends ApiTestSupport {
         return JsonPath.read(body, "$.data.risks[0].id");
     }
 
+    /** Genera un reporte del proyecto de pruebas. "body" son los demás datos, por ejemplo {} o {"name": "..."}. */
     protected ResultActions generate(String token, String body) throws Exception {
-        return mockMvc.perform(json(withToken(post("/api/reports"), token), body));
+        String project = "\"projectId\": " + projectId();
+        String withProject = body.trim().equals("{}") ? "{" + project + "}" : body.replaceFirst("\\{", "{" + project + ", ");
+        return mockMvc.perform(json(withToken(post("/api/reports"), token), withProject));
     }
 }

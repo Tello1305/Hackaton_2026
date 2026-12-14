@@ -7,6 +7,9 @@ import jakarta.validation.constraints.Size;
 
 /** Datos para registrar o editar un requerimiento. */
 public record RequirementRequest(
+        /** Proyecto al que pertenece. Obligatorio al registrar; al editar no se cambia. */
+        Long projectId,
+
         @NotBlank(message = "Escribe un título")
         @Size(max = 150, message = "El título admite hasta 150 caracteres")
         String title,

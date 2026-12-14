@@ -1,8 +1,11 @@
 package com.uai.hackaton_base.modules.requirements.application;
 
+import com.uai.hackaton_base.modules.projects.application.ProjectAccessService;
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
+import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
 import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
-import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementDetailResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
@@ -80,6 +83,7 @@ public class RequirementService {
     private final EvidenceRepository evidenceRepository;
     private final EvidenceContentRepository evidenceContentRepository;
     private final UserRepository userRepository;
+    private final ProjectAccessService projectAccess;
     private final DateRanges dateRanges;
 
     @Value("${app.evidence.max-file-mb:25}")
@@ -87,29 +91,42 @@ public class RequirementService {
 
     // ---------------------------------------------------------------- Consultas
 
+    /** Lista los requerimientos de los proyectos que la persona puede ver. */
     @Transactional(readOnly = true)
-    public Page<RequirementResponse> list(RequirementFilter filter, Pageable pageable) {
+    public Page<RequirementResponse> list(RequirementFilter filter, Pageable pageable, User currentUser) {
         DateRange range = dateRanges.of(filter.from(), filter.to());
+        Set<Long> projectIds = projectAccess.scope(currentUser, filter.projectId());
+        if (projectIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
         Page<Requirement> page = requirementRepository.findAll(
-                RequirementSpecifications.matching(filter, range), safeSort(pageable));
+                RequirementSpecifications.matching(filter, range, projectIds), safeSort(pageable));
         Map<Long, Long> openRisks = openRisksOf(page.getContent());
         return page.map(requirement ->
                 RequirementResponse.from(requirement, openRisks.getOrDefault(requirement.getId(), 0L)));
     }
 
     @Transactional(readOnly = true)
-    public RequirementDetailResponse get(Long id) {
-        return detailOf(find(id));
+    public RequirementDetailResponse get(Long id, User currentUser) {
+        return detailOf(find(id, currentUser));
     }
 
-    /** Seguimiento: todos los avances registrados entre dos fechas, del más reciente al más antiguo. */
+    /**
+     * Seguimiento: los avances registrados entre dos fechas, del más reciente al más antiguo.
+     * @param projectId solo los de ese proyecto; vacío = todos los que la persona puede ver
+     */
     @Transactional(readOnly = true)
-    public Page<ProgressUpdateResponse> feed(LocalDate from, LocalDate to, Pageable pageable) {
+    public Page<ProgressUpdateResponse> feed(LocalDate from, LocalDate to, Long projectId, Pageable pageable, User currentUser) {
         DateRange range = dateRanges.of(from, to);
+        Set<Long> projectIds = projectAccess.scope(currentUser, projectId);
+        if (projectIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
         return progressUpdateRepository
-                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(range.start(), range.end(), newestFirst)
+                .findByRequirementProjectIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                        projectIds, range.start(), range.end(), newestFirst)
                 .map(ProgressUpdateResponse::from);
     }
 
@@ -127,7 +144,12 @@ public class RequirementService {
 
     @Transactional
     public RequirementDetailResponse create(RequirementRequest request, User currentUser) {
+        Project project = projectAccess.requireVisible(request.projectId(), currentUser);
+        if (project.isArchived()) {
+            throw new BadRequestException("El proyecto \"" + project.getName() + "\" está archivado y no admite requerimientos nuevos");
+        }
         Requirement requirement = Requirement.builder()
+                .project(project)
                 .title(request.title().trim())
                 .description(clean(request.description()))
                 .priority(request.priority())
@@ -139,7 +161,7 @@ public class RequirementService {
     /** Puede editarlo el equipo (gerencia o equipo técnico) o quien lo registró. */
     @Transactional
     public RequirementDetailResponse update(Long id, RequirementRequest request, User currentUser) {
-        Requirement requirement = findOpen(id);
+        Requirement requirement = findOpen(id, currentUser);
         boolean isTeam = currentUser.getRole() != Role.USER;
         boolean isOwner = requirement.getCreatedBy().getId().equals(currentUser.getId());
         if (!isTeam && !isOwner) {
@@ -153,12 +175,30 @@ public class RequirementService {
 
     @Transactional
     public RequirementDetailResponse close(Long id, CloseRequest request, User currentUser) {
-        Requirement requirement = findOpen(id);
+        Requirement requirement = findOpen(id, currentUser);
         requirement.setStatus(RequirementStatus.CLOSED);
         requirement.setClosedAt(now());
         requirement.setClosedBy(userRepository.getReferenceById(currentUser.getId()));
         requirement.setClosureNote(request == null ? null : clean(request.note()));
         return savedDetailOf(requirement);
+    }
+
+    /**
+     * Borra un requerimiento con todo lo suyo: avances, evidencias y riesgos. No se puede deshacer.
+     * Es solo para la gerencia y está pensado para lo que se registró por error.
+     */
+    @Transactional
+    public void delete(Long id, User currentUser) {
+        Requirement requirement = find(id, currentUser);
+        List<ProgressUpdate> updates = progressUpdateRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id);
+        List<UUID> evidenceIds = updates.stream()
+                .flatMap(update -> update.getEvidences().stream())
+                .map(Evidence::getId)
+                .toList();
+        evidenceContentRepository.deleteAllById(evidenceIds);
+        progressUpdateRepository.deleteAll(updates);
+        riskRepository.deleteAll(riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id));
+        requirementRepository.delete(requirement);
     }
 
     // ---------------------------------------------------------------- Avances
@@ -180,7 +220,7 @@ public class RequirementService {
                 : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
         validateEvidences(attachments);
 
-        Requirement requirement = findOpen(id);
+        Requirement requirement = findOpen(id, currentUser);
 
         ProgressUpdate update = ProgressUpdate.builder()
                 .requirement(requirement)
@@ -216,7 +256,7 @@ public class RequirementService {
 
     @Transactional
     public RequirementDetailResponse addRisk(Long id, RiskRequest request, User currentUser) {
-        Requirement requirement = findOpen(id);
+        Requirement requirement = findOpen(id, currentUser);
         riskRepository.saveAndFlush(Risk.builder()
                 .requirement(requirement)
                 .description(request.description().trim())
@@ -230,9 +270,10 @@ public class RequirementService {
 
     /** Marca un riesgo como resuelto. El riesgo sigue en el historial. */
     @Transactional
-    public RiskResponse mitigateRisk(Long riskId, MitigateRequest request) {
+    public RiskResponse mitigateRisk(Long riskId, MitigateRequest request, User currentUser) {
         Risk risk = riskRepository.findById(riskId)
                 .orElseThrow(() -> new ResourceNotFoundException("Riesgo", riskId));
+        projectAccess.requireAccess(risk.getRequirement().getProject(), currentUser);
         if (risk.getRequirement().isClosed()) {
             throw new BadRequestException(CLOSED_MESSAGE);
         }
@@ -264,13 +305,16 @@ public class RequirementService {
         return counts;
     }
 
-    private Requirement find(Long id) {
-        return requirementRepository.findById(id)
+    /** Busca el requerimiento y comprueba que la persona puede ver su proyecto. */
+    private Requirement find(Long id, User currentUser) {
+        Requirement requirement = requirementRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Requerimiento", id));
+        projectAccess.requireAccess(requirement.getProject(), currentUser);
+        return requirement;
     }
 
-    private Requirement findOpen(Long id) {
-        Requirement requirement = find(id);
+    private Requirement findOpen(Long id, User currentUser) {
+        Requirement requirement = find(id, currentUser);
         if (requirement.isClosed()) {
             throw new BadRequestException(CLOSED_MESSAGE);
         }
@@ -287,6 +331,7 @@ public class RequirementService {
         return new RequirementDetailResponse(
                 id,
                 requirement.getCode(),
+                ProjectSummary.from(requirement.getProject()),
                 requirement.getTitle(),
                 requirement.getDescription(),
                 requirement.getPriority(),

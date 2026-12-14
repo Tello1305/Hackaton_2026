@@ -1,5 +1,7 @@
 package com.uai.hackaton_base.modules.requirements.application.dto;
 
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.domain.Priority;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
 import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
@@ -10,6 +12,7 @@ import java.time.Instant;
 public record RequirementResponse(
         Long id,
         String code,
+        ProjectSummary project,
         String title,
         String description,
         Priority priority,
@@ -26,6 +29,7 @@ public record RequirementResponse(
         return new RequirementResponse(
                 requirement.getId(),
                 requirement.getCode(),
+                ProjectSummary.from(requirement.getProject()),
                 requirement.getTitle(),
                 requirement.getDescription(),
                 requirement.getPriority(),

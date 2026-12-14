@@ -122,6 +122,11 @@ public class ReportWriter {
     /** Los hechos del periodo en texto, tal como se le entregan a la IA. */
     String describe(ReportFacts facts) {
         StringBuilder text = new StringBuilder();
+        text.append("PROYECTO: ").append(facts.project().name());
+        if (facts.project().client() != null) {
+            text.append(" (cliente: ").append(facts.project().client()).append(")");
+        }
+        text.append("\n");
         text.append("PERIODO: ")
                 .append(facts.periodStart() == null ? "desde el inicio del proyecto" : "desde el " + format(facts.periodStart()))
                 .append(" hasta el ").append(format(facts.periodEnd())).append("\n");

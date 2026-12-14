@@ -17,19 +17,21 @@ public interface ProgressUpdateRepository extends JpaRepository<ProgressUpdate, 
     @EntityGraph(attributePaths = {"author", "evidences"})
     List<ProgressUpdate> findByRequirementIdOrderByCreatedAtDescIdDesc(Long requirementId);
 
-    /** Seguimiento general: todos los avances registrados entre dos instantes. */
-    @EntityGraph(attributePaths = {"author", "requirement"})
-    Page<ProgressUpdate> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant start, Instant end, Pageable pageable);
+    /** Seguimiento: los avances de unos proyectos registrados entre dos instantes. */
+    @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
+    Page<ProgressUpdate> findByRequirementProjectIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Collection<Long> projectIds, Instant start, Instant end, Pageable pageable);
 
-    /** Para los reportes: todos los avances de un periodo, en orden cronológico. */
-    @EntityGraph(attributePaths = {"author", "requirement"})
-    List<ProgressUpdate> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(Instant start, Instant end);
+    /** Para los reportes: todos los avances de un proyecto en un periodo, en orden cronológico. */
+    @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
+    List<ProgressUpdate> findByRequirementProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
+            Long projectId, Instant start, Instant end);
 
     /** El último avance de un requerimiento anterior a un instante: dice en qué porcentaje estaba entonces. */
     Optional<ProgressUpdate> findFirstByRequirementIdAndCreatedAtLessThanOrderByCreatedAtDescIdDesc(Long requirementId, Instant before);
 
     /** Para exportar: avances de varios requerimientos dentro de un rango, en orden cronológico. */
-    @EntityGraph(attributePaths = {"author", "requirement"})
+    @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
     List<ProgressUpdate> findByRequirementIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
             Collection<Long> requirementIds, Instant start, Instant end);
 }

@@ -1,5 +1,8 @@
 package com.uai.hackaton_base.modules.requirements.web;
 
+import org.springframework.web.bind.annotation.DeleteMapping;
+import com.uai.hackaton_base.modules.requirements.application.dto.ProjectOverview;
+import com.uai.hackaton_base.modules.requirements.application.RequirementInsightsService;
 import com.uai.hackaton_base.modules.requirements.application.RequirementExportService;
 import com.uai.hackaton_base.modules.requirements.application.RequirementService;
 import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
@@ -45,8 +48,9 @@ import java.util.List;
 
 /**
  * Rutas de requerimientos, avances y riesgos.
- * Ver y exportar: cualquier usuario con sesión. Registrar un requerimiento: también cualquiera (lo pide el cliente).
- * Registrar avances y riesgos, y cerrar: solo el equipo (roles ADMIN y SUPERVISOR).
+ * Todo ocurre dentro de los proyectos que la persona puede ver (la gerencia ve todos; el resto, donde es miembro).
+ * Ver, exportar y registrar un requerimiento: cualquier usuario con acceso al proyecto.
+ * Registrar avances y riesgos, y cerrar: solo el equipo (roles ADMIN y SUPERVISOR). Borrar: solo la gerencia.
  */
 @RestController
 @RequestMapping("/api")
@@ -58,6 +62,7 @@ public class RequirementController {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
     private final RequirementService requirementService;
+    private final RequirementInsightsService insightsService;
     private final RequirementExportService exportService;
 
     // ---------------------------------------------------------------- Consultas
@@ -69,14 +74,30 @@ public class RequirementController {
             @RequestParam(required = false) Priority priority,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable) {
-        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to);
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.list(filter, pageable)));
+            @RequestParam(required = false) Long projectId,
+            @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable,
+            @AuthenticationPrincipal User currentUser) {
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId);
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.list(filter, pageable, currentUser)));
     }
 
     @GetMapping("/requirements/{id}")
-    public ResponseEntity<ApiResponse<RequirementDetailResponse>> get(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.get(id)));
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> get(
+            @PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.get(id, currentUser)));
+    }
+
+    /** Cómo va un proyecto (o todos los que la persona ve, sumados): totales por estado, avance y riesgos. */
+    @GetMapping("/requirements/overview")
+    public ResponseEntity<ApiResponse<ProjectOverview>> overview(
+            @RequestParam(required = false) Long projectId, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(insightsService.overview(currentUser, projectId)));
+    }
+
+    /** Lo mismo, pero una fila por cada proyecto que la persona puede ver. */
+    @GetMapping("/requirements/overview/projects")
+    public ResponseEntity<ApiResponse<List<ProjectOverview>>> overviewByProject(@AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(insightsService.overviewByProject(currentUser)));
     }
 
     /** Seguimiento: avances de todos los requerimientos entre dos fechas. */
@@ -84,8 +105,10 @@ public class RequirementController {
     public ResponseEntity<ApiResponse<Page<ProgressUpdateResponse>>> feed(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
-            @PageableDefault(size = 20) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.feed(from, to, pageable)));
+            @RequestParam(required = false) Long projectId,
+            @PageableDefault(size = 20) Pageable pageable,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.feed(from, to, projectId, pageable, currentUser)));
     }
 
     /** Descarga el Excel con los mismos filtros que la lista. */
@@ -95,10 +118,12 @@ public class RequirementController {
             @RequestParam(required = false) RequirementStatus status,
             @RequestParam(required = false) Priority priority,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Long projectId,
+            @AuthenticationPrincipal User currentUser) {
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId);
         String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
-        byte[] workbook = exportService.export(filter, baseUrl);
+        byte[] workbook = exportService.export(filter, baseUrl, currentUser);
         return ResponseEntity.ok()
                 .contentType(XLSX)
                 .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
@@ -137,6 +162,14 @@ public class RequirementController {
                 requirementService.close(id, request, currentUser)));
     }
 
+    /** Borra un requerimiento con sus avances, evidencias y riesgos. Solo la gerencia; no se puede deshacer. */
+    @DeleteMapping("/requirements/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        requirementService.delete(id, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok("Requerimiento eliminado", null));
+    }
+
     // ---------------------------------------------------------------- Avances
 
     /** Registra un avance. Se envía como formulario (multipart) porque puede llevar imágenes y videos. */
@@ -168,7 +201,8 @@ public class RequirementController {
     @PreAuthorize(TEAM_ONLY)
     public ResponseEntity<ApiResponse<RiskResponse>> mitigateRisk(
             @PathVariable Long riskId,
-            @Valid @RequestBody(required = false) MitigateRequest request) {
-        return ResponseEntity.ok(ApiResponse.ok("Riesgo mitigado", requirementService.mitigateRisk(riskId, request)));
+            @Valid @RequestBody(required = false) MitigateRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Riesgo mitigado", requirementService.mitigateRisk(riskId, request, currentUser)));
     }
 }

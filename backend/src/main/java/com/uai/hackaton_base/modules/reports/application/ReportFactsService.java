@@ -1,11 +1,13 @@
 package com.uai.hackaton_base.modules.reports.application;
 
+import com.uai.hackaton_base.modules.projects.domain.Project;
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
 import com.uai.hackaton_base.modules.reports.application.dto.ClosedRequirement;
 import com.uai.hackaton_base.modules.reports.application.dto.NewRequirement;
 import com.uai.hackaton_base.modules.reports.application.dto.OpenRisk;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportStats;
 import com.uai.hackaton_base.modules.reports.application.dto.RequirementProgress;
-import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
 import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
@@ -23,7 +25,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Reúne lo que pasó entre dos instantes: avances por requerimiento, cierres, requerimientos nuevos
+ * Reúne lo que pasó en un proyecto entre dos instantes: avances por requerimiento, cierres, requerimientos nuevos
  * y riesgos que seguían abiertos al final. Solo lee datos que ya no cambian (el historial).
  */
 @Service
@@ -36,15 +38,16 @@ public class ReportFactsService {
     private final RequirementRepository requirementRepository;
     private final RiskRepository riskRepository;
 
-    /** @param periodStart inicio del periodo, o null para empezar desde el primer registro */
+    /** @param periodStart inicio del periodo, o null para empezar desde el primer registro del proyecto */
     @Transactional(readOnly = true)
-    public ReportFacts collect(Instant periodStart, Instant periodEnd) {
+    public ReportFacts collect(Project project, Instant periodStart, Instant periodEnd) {
         Instant start = periodStart != null ? periodStart : BEGINNING;
+        Long projectId = project.getId();
 
         // Avances del periodo, agrupados por requerimiento
         Map<Long, List<ProgressUpdate>> byRequirement = new LinkedHashMap<>();
         List<ProgressUpdate> updates = progressUpdateRepository
-                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(start, periodEnd);
+                .findByRequirementProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(projectId, start, periodEnd);
         for (ProgressUpdate update : updates) {
             byRequirement.computeIfAbsent(update.getRequirement().getId(), id -> new ArrayList<>()).add(update);
         }
@@ -69,7 +72,7 @@ public class ReportFactsService {
         }
 
         List<ClosedRequirement> closed = requirementRepository
-                .findByClosedAtGreaterThanEqualAndClosedAtLessThanOrderByClosedAtAscIdAsc(start, periodEnd).stream()
+                .findByProjectIdAndClosedAtGreaterThanEqualAndClosedAtLessThanOrderByClosedAtAscIdAsc(projectId, start, periodEnd).stream()
                 .map(requirement -> new ClosedRequirement(
                         requirement.getId(),
                         requirement.getCode(),
@@ -81,7 +84,7 @@ public class ReportFactsService {
                 .toList();
 
         List<NewRequirement> created = requirementRepository
-                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(start, periodEnd).stream()
+                .findByProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(projectId, start, periodEnd).stream()
                 .map(requirement -> new NewRequirement(
                         requirement.getId(),
                         requirement.getCode(),
@@ -91,7 +94,7 @@ public class ReportFactsService {
                         requirement.getCreatedAt()))
                 .toList();
 
-        List<OpenRisk> openRisks = riskRepository.findOpenAt(periodEnd).stream()
+        List<OpenRisk> openRisks = riskRepository.findOpenAt(List.of(projectId), periodEnd).stream()
                 .map(risk -> new OpenRisk(
                         risk.getRequirement().getId(),
                         risk.getRequirement().getCode(),
@@ -102,10 +105,10 @@ public class ReportFactsService {
                         risk.getCreatedAt()))
                 .toList();
 
-        long mitigated = riskRepository.countByMitigatedAtGreaterThanEqualAndMitigatedAtLessThan(start, periodEnd);
+        long mitigated = riskRepository.countByRequirementProjectIdAndMitigatedAtGreaterThanEqualAndMitigatedAtLessThan(projectId, start, periodEnd);
 
         ReportStats stats = new ReportStats(
                 updates.size(), progress.size(), closed.size(), created.size(), openRisks.size(), mitigated);
-        return new ReportFacts(periodStart, periodEnd, stats, progress, closed, created, openRisks);
+        return new ReportFacts(ProjectSummary.from(project), periodStart, periodEnd, stats, progress, closed, created, openRisks);
     }
 }

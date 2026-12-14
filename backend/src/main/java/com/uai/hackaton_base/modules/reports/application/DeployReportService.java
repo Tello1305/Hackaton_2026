@@ -1,12 +1,15 @@
 package com.uai.hackaton_base.modules.reports.application;
 
+import com.uai.hackaton_base.modules.projects.application.ProjectAccessService;
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
+import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportDetailResponse;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportPreviewResponse;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportRequest;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportSummaryResponse;
 import com.uai.hackaton_base.modules.reports.domain.DeployReport;
 import com.uai.hackaton_base.modules.reports.infrastructure.DeployReportRepository;
-import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
 import com.uai.hackaton_base.shared.exception.BadRequestException;
@@ -25,13 +28,14 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
+import java.util.Set;
 
 /**
- * Reportes de avance.
+ * Reportes de avance. Cada reporte es de un proyecto.
  *
  * Generar uno es un solo paso: se decide el periodo, se leen los hechos del historial, se redacta el resumen
- * (con IA si está disponible) y se guarda. Sin fechas, el periodo empieza donde terminó el reporte anterior,
- * así ningún avance queda fuera ni se cuenta dos veces.
+ * (con IA si está disponible) y se guarda. Sin fechas, el periodo empieza donde terminó el reporte anterior
+ * de ese proyecto, así ningún avance queda fuera ni se cuenta dos veces.
  *
  * La espera a la IA (puede tardar varios segundos) ocurre fuera de cualquier transacción,
  * para no retener una conexión a la base de datos mientras tanto.
@@ -44,30 +48,39 @@ public class DeployReportService {
     private final ReportFactsService factsService;
     private final ReportWriter writer;
     private final UserRepository userRepository;
+    private final ProjectAccessService projectAccess;
     private final DateRanges dateRanges;
     private final TransactionTemplate transaction;
 
+    /** Reportes de un proyecto o, si no se indica ninguno, de todos los que la persona puede ver. */
     @Transactional(readOnly = true)
-    public Page<ReportSummaryResponse> list(Pageable pageable) {
-        return reportRepository.findAllByOrderByCreatedAtDescIdDesc(pageable).map(ReportSummaryResponse::from);
+    public Page<ReportSummaryResponse> list(Pageable pageable, Long projectId, User currentUser) {
+        Set<Long> projectIds = projectAccess.scope(currentUser, projectId);
+        if (projectIds.isEmpty()) {
+            return Page.empty(pageable);
+        }
+        return reportRepository.findByProjectIdInOrderByCreatedAtDescIdDesc(projectIds, pageable).map(ReportSummaryResponse::from);
     }
 
     @Transactional(readOnly = true)
-    public ReportDetailResponse get(Long id) {
-        return detailOf(find(id));
+    public ReportDetailResponse get(Long id, User currentUser) {
+        DeployReport report = find(id, currentUser);
+        return detailOf(report, factsService.collect(report.getProject(), report.getPeriodStart(), report.getPeriodEnd()));
     }
 
-    /** Qué cubriría el reporte si se generara ahora con esas fechas. No guarda nada. */
+    /** Qué cubriría el reporte de ese proyecto si se generara ahora con esas fechas. No guarda nada. */
     @Transactional(readOnly = true)
-    public ReportPreviewResponse preview(LocalDate from, LocalDate to) {
-        Period period = periodFor(from, to);
-        ReportFacts facts = factsService.collect(period.start(), period.end());
+    public ReportPreviewResponse preview(Long projectId, LocalDate from, LocalDate to, User currentUser) {
+        Project project = projectAccess.requireVisible(projectId, currentUser);
+        Period period = periodFor(project, from, to);
+        ReportFacts facts = factsService.collect(project, period.start(), period.end());
         return new ReportPreviewResponse(period.start(), period.end(), facts.stats(), facts.hasActivity(), writer.aiAvailable());
     }
 
     public ReportDetailResponse generate(ReportRequest request, User currentUser) {
-        Period period = periodFor(request.from(), request.to());
-        ReportFacts facts = factsService.collect(period.start(), period.end());
+        Project project = projectAccess.requireVisible(request.projectId(), currentUser);
+        Period period = periodFor(project, request.from(), request.to());
+        ReportFacts facts = factsService.collect(project, period.start(), period.end());
         if (!facts.hasActivity()) {
             throw new BadRequestException(request.from() == null && request.to() == null
                     ? "No hay actividad nueva desde el último reporte"
@@ -81,6 +94,7 @@ public class DeployReportService {
 
         return transaction.execute(status -> {
             DeployReport report = reportRepository.saveAndFlush(DeployReport.builder()
+                    .project(project)
                     .name(name)
                     .periodStart(period.start())
                     .periodEnd(period.end())
@@ -97,15 +111,17 @@ public class DeployReportService {
     }
 
     /** Vuelve a redactar el resumen con la IA. Si la IA no responde, el resumen que había se conserva. */
-    public ReportDetailResponse rewriteSummary(Long id) {
-        DeployReport existing = find(id);
-        ReportFacts facts = factsService.collect(existing.getPeriodStart(), existing.getPeriodEnd());
+    public ReportDetailResponse rewriteSummary(Long id, User currentUser) {
+        ReportFacts facts = transaction.execute(status -> {
+            DeployReport existing = find(id, currentUser);
+            return factsService.collect(existing.getProject(), existing.getPeriodStart(), existing.getPeriodEnd());
+        });
         String summary = writer.writeWithAi(facts).orElseThrow(() -> new BadRequestException(writer.aiAvailable()
                 ? "La IA no respondió. Revisa la conexión a internet y la clave de la IA, y vuelve a intentarlo"
                 : "La IA no está configurada: define ANTHROPIC_API_KEY en backend/.env y reinicia el backend"));
 
         return transaction.execute(status -> {
-            DeployReport report = find(id);
+            DeployReport report = find(id, currentUser);
             report.setSummary(summary);
             report.setAiGenerated(true);
             return detailOf(reportRepository.saveAndFlush(report), facts);
@@ -113,8 +129,8 @@ public class DeployReportService {
     }
 
     @Transactional
-    public void delete(Long id) {
-        reportRepository.delete(find(id));
+    public void delete(Long id, User currentUser) {
+        reportRepository.delete(find(id, currentUser));
     }
 
     // ---------------------------------------------------------------- Apoyo
@@ -123,13 +139,13 @@ public class DeployReportService {
     }
 
     /**
-     * Sin fechas: desde el final del último reporte (o desde el inicio, si es el primero) hasta ahora.
+     * Sin fechas: desde el final del último reporte del proyecto (o desde el inicio, si es el primero) hasta ahora.
      * Con fechas: esos días completos, sin pasar de este momento.
      */
-    private Period periodFor(LocalDate from, LocalDate to) {
+    private Period periodFor(Project project, LocalDate from, LocalDate to) {
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         if (from == null && to == null) {
-            Instant start = reportRepository.findFirstByOrderByPeriodEndDescIdDesc()
+            Instant start = reportRepository.findFirstByProjectIdOrderByPeriodEndDescIdDesc(project.getId())
                     .map(DeployReport::getPeriodEnd)
                     .orElse(null);
             return new Period(start, now);
@@ -143,17 +159,17 @@ public class DeployReportService {
         return new Period(start, end);
     }
 
-    private DeployReport find(Long id) {
-        return reportRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Reporte", id));
-    }
-
-    private ReportDetailResponse detailOf(DeployReport report) {
-        return detailOf(report, factsService.collect(report.getPeriodStart(), report.getPeriodEnd()));
+    /** Busca el reporte y comprueba que la persona puede ver su proyecto. */
+    private DeployReport find(Long id, User currentUser) {
+        DeployReport report = reportRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Reporte", id));
+        projectAccess.requireAccess(report.getProject(), currentUser);
+        return report;
     }
 
     private ReportDetailResponse detailOf(DeployReport report, ReportFacts facts) {
         return new ReportDetailResponse(
                 report.getId(),
+                ProjectSummary.from(report.getProject()),
                 report.getName(),
                 report.getPeriodStart(),
                 report.getPeriodEnd(),

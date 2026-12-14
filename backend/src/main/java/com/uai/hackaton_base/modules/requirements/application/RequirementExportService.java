@@ -1,5 +1,7 @@
 package com.uai.hackaton_base.modules.requirements.application;
 
+import com.uai.hackaton_base.modules.users.domain.User;
+import com.uai.hackaton_base.modules.projects.application.ProjectAccessService;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
 import com.uai.hackaton_base.modules.requirements.domain.Evidence;
 import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
@@ -57,6 +59,7 @@ public class RequirementExportService {
     private final ProgressUpdateRepository progressUpdateRepository;
     private final RiskRepository riskRepository;
     private final RequirementService requirementService;
+    private final ProjectAccessService projectAccess;
     private final DateRanges dateRanges;
 
     /**
@@ -64,11 +67,13 @@ public class RequirementExportService {
      *                     para que los enlaces a las evidencias se puedan abrir desde el Excel
      */
     @Transactional(readOnly = true)
-    public byte[] export(RequirementFilter filter, String filesBaseUrl) {
+    public byte[] export(RequirementFilter filter, String filesBaseUrl, User currentUser) {
         DateRange range = dateRanges.of(filter.from(), filter.to());
 
-        List<Requirement> requirements = requirementRepository.findAll(
-                RequirementSpecifications.matching(filter, range), Sort.by("id"));
+        // Solo sale lo de los proyectos que la persona puede ver
+        Set<Long> projectIds = projectAccess.scope(currentUser, filter.projectId());
+        List<Requirement> requirements = projectIds.isEmpty() ? List.of() : requirementRepository.findAll(
+                RequirementSpecifications.matching(filter, range, projectIds), Sort.by("id"));
         List<Long> ids = requirements.stream().map(Requirement::getId).toList();
 
         List<ProgressUpdate> updates = ids.isEmpty() ? List.of() : progressUpdateRepository
@@ -96,8 +101,8 @@ public class RequirementExportService {
         Sheet sheet = sheet(workbook, styles, "Requerimientos",
                 new String[]{"Código", "Título", "Descripción", "Prioridad", "Estado", "Avance (%)", "Riesgos abiertos",
                         "Riesgos totales", "Registrado por", "Fecha de registro", "Última actualización",
-                        "Fecha de cierre", "Cerrado por", "Nota de cierre"},
-                new int[]{11, 38, 60, 11, 14, 12, 16, 15, 24, 18, 20, 18, 24, 50});
+                        "Fecha de cierre", "Cerrado por", "Nota de cierre", "Proyecto"},
+                new int[]{11, 38, 60, 11, 14, 12, 16, 15, 24, 18, 20, 18, 24, 50, 28});
 
         Map<Long, Long> openRisks = requirementService.openRisksOf(requirements);
         Map<Long, Long> totalRisks = risks.stream()
@@ -120,15 +125,16 @@ public class RequirementExportService {
             dateTime(row, col++, requirement.getUpdatedAt(), styles.dateTime);
             dateTime(row, col++, requirement.getClosedAt(), styles.dateTime);
             text(row, col++, requirement.getClosedBy() == null ? null : requirement.getClosedBy().getName(), styles.text);
-            text(row, col, requirement.getClosureNote(), styles.text);
+            text(row, col++, requirement.getClosureNote(), styles.text);
+            text(row, col, projectName(requirement), styles.text);
         }
     }
 
     private void writeUpdates(Workbook workbook, Styles styles, List<ProgressUpdate> updates, String filesBaseUrl) {
         Sheet sheet = sheet(workbook, styles, "Avances",
                 new String[]{"Fecha", "Código", "Requerimiento", "Avance (%)", "Descripción del avance",
-                        "Registrado por", "Evidencias", "Enlaces de las evidencias"},
-                new int[]{18, 11, 38, 12, 70, 24, 12, 70});
+                        "Registrado por", "Evidencias", "Enlaces de las evidencias", "Proyecto"},
+                new int[]{18, 11, 38, 12, 70, 24, 12, 70, 28});
 
         int rowIndex = 1;
         for (ProgressUpdate update : updates) {
@@ -141,17 +147,18 @@ public class RequirementExportService {
             text(row, col++, update.getDescription(), styles.text);
             text(row, col++, update.getAuthor().getName(), styles.text);
             number(row, col++, update.getEvidences().size(), styles.number);
-            text(row, col, update.getEvidences().stream()
+            text(row, col++, update.getEvidences().stream()
                     .map(evidence -> linkOf(evidence, filesBaseUrl))
                     .collect(Collectors.joining("\n")), styles.text);
+            text(row, col, projectName(update.getRequirement()), styles.text);
         }
     }
 
     private void writeRisks(Workbook workbook, Styles styles, List<Risk> risks) {
         Sheet sheet = sheet(workbook, styles, "Riesgos",
                 new String[]{"Código", "Requerimiento", "Riesgo", "Nivel", "Estado", "Mitigación",
-                        "Registrado por", "Fecha de registro", "Fecha de mitigación"},
-                new int[]{11, 38, 60, 10, 12, 60, 24, 18, 20});
+                        "Registrado por", "Fecha de registro", "Fecha de mitigación", "Proyecto"},
+                new int[]{11, 38, 60, 10, 12, 60, 24, 18, 20, 28});
 
         int rowIndex = 1;
         for (Risk risk : risks) {
@@ -165,7 +172,8 @@ public class RequirementExportService {
             text(row, col++, risk.getMitigation(), styles.text);
             text(row, col++, risk.getCreatedBy().getName(), styles.text);
             dateTime(row, col++, risk.getCreatedAt(), styles.dateTime);
-            dateTime(row, col, risk.getMitigatedAt(), styles.dateTime);
+            dateTime(row, col++, risk.getMitigatedAt(), styles.dateTime);
+            text(row, col, projectName(risk.getRequirement()), styles.text);
         }
         highlight(sheet, 4, rowIndex, RiskStatus.OPEN.getLabel(), IndexedColors.LIGHT_ORANGE);
     }
@@ -255,6 +263,10 @@ public class RequirementExportService {
         fill.setFillPattern(PatternFormatting.SOLID_FOREGROUND);
         formatting.addConditionalFormatting(
                 new CellRangeAddress[]{new CellRangeAddress(1, rowsEnd - 1, column, column)}, rule);
+    }
+
+    private static String projectName(Requirement requirement) {
+        return requirement.getProject() == null ? null : requirement.getProject().getName();
     }
 
     private static String linkOf(Evidence evidence, String filesBaseUrl) {
