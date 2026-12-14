@@ -17,6 +17,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.List;
+
 /**
  * Administración de usuarios (solo ADMIN, ver UserController).
  * Reglas que protege:
@@ -33,8 +35,9 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public Page<UserResponse> search(String search, Role role, Pageable pageable) {
-        String text = StringUtils.hasText(search) ? search.trim() : null;
-        return userRepository.search(text, role, pageable).map(UserResponse::from);
+        String text = StringUtils.hasText(search) ? search.trim().toLowerCase() : "";
+        List<Role> roles = role != null ? List.of(role) : List.of(Role.values());
+        return userRepository.search("%" + text + "%", roles, pageable).map(UserResponse::from);
     }
 
     @Transactional(readOnly = true)

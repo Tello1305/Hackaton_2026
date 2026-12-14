@@ -1,23 +1,25 @@
-# Backend: Spring Boot + MySQL + JWT + Spring AI
+# Backend: Spring Boot + PostgreSQL + JWT + Spring AI
 
-Spring Boot 4.1 · Java 25 · JPA · MySQL (o H2) · Spring Security + JWT · Spring AI 2.1 · Lombok
+Spring Boot 4.1 · Java 25 · JPA · PostgreSQL (local o Supabase) · Spring Security + JWT · Spring AI 2.1 · Lombok
 
-La guía completa del proyecto (estructura, roles, IA y recetas) está en el [README de la raíz](../README.md).
+La guía completa del proyecto (estructura, base de datos, roles, IA y recetas) está en el [README de la raíz](../README.md).
 
 ## Arrancar
 
-1. Ten MySQL corriendo en `localhost:3306` y ajusta usuario y clave en `src/main/resources/application.properties`
-   (por defecto `root` / `root`). La base `hackaton_db` y las tablas se crean solas.
+1. Ten PostgreSQL corriendo en `localhost:5432` (instalado en el PC, o con `docker compose up -d` desde la raíz).
+   Usuario y contraseña por defecto: `postgres` / `postgres`. Si los tuyos son otros, copia `.env.example` como `.env`
+   y cámbialos ahí. El esquema `app` y las tablas se crean solos.
 2. Ejecuta:
    ```bash
    ./mvnw spring-boot:run            # Windows: mvnw.cmd spring-boot:run
    ```
 3. Comprueba: http://localhost:8080/api/health
 
-Sin MySQL (base en memoria H2):
+Otras bases de datos (se eligen con un perfil):
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+./mvnw spring-boot:run -Dspring-boot.run.profiles=supabase   # Supabase: necesita SUPABASE_DB_URL y SUPABASE_DB_PASSWORD
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2         # H2 en memoria, sin instalar nada
 ```
 
 Al arrancar se crea el administrador inicial: `admin@hackaton.com` / `admin123`.
@@ -60,9 +62,13 @@ Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como 
 
 ## Variables de entorno
 
+Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (copia `.env.example`). El `.env` no se sube a GitHub.
+
 | Variable | Para qué | Por defecto |
 | -------- | -------- | ----------- |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a MySQL | `localhost:3306/hackaton_db`, `root`, `root` |
+| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL local | `jdbc:postgresql://localhost:5432/postgres`, `postgres`, `postgres` |
+| `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
+| `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
 | `CORS_ORIGINS` | Orígenes del frontend permitidos | `http://localhost:5173,http://localhost:3000` |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
 | `JWT_SECRET` | Clave para firmar los tokens (mínimo 32 caracteres) | valor de ejemplo |
