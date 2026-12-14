@@ -1,4 +1,4 @@
-import { Blocks, LayoutDashboard, Package, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, ClipboardList, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/features/auth/types'
 
 export interface NavItem {
@@ -15,9 +15,10 @@ export interface NavItem {
  * Para agregar una pantalla al menú, añade una línea aquí (y su ruta en app/router.tsx).
  */
 export const NAVIGATION: NavItem[] = [
-  { label: 'Panel', to: '/', icon: LayoutDashboard },
-  { label: 'Items', to: '/items', icon: Package },
+  { label: 'Requerimientos', to: '/requerimientos', icon: ClipboardList },
+  { label: 'Seguimiento', to: '/seguimiento', icon: Activity },
   { label: 'Asistente', to: '/asistente', icon: Sparkles },
   { label: 'Usuarios', to: '/usuarios', icon: Users, roles: ['ADMIN'] },
-  { label: 'Componentes', to: '/componentes', icon: Blocks },
 ]
+// Pantallas de ejemplo que siguen existiendo aunque no estén en el menú:
+// /panel (tablero con datos de muestra), /items (CRUD de ejemplo) y /componentes (catálogo de componentes).

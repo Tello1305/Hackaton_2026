@@ -1,4 +1,4 @@
-import { createBrowserRouter, Outlet } from 'react-router'
+import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { AppLayout } from '@/components/layout/app-layout'
 import { AssistantPage } from '@/features/assistant/pages/assistant-page'
 import { GuestRoute, ProtectedRoute } from '@/features/auth/components/protected-route'
@@ -8,6 +8,9 @@ import { RegisterPage } from '@/features/auth/pages/register-page'
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { NotFoundPage } from '@/features/errors/pages/not-found-page'
 import { ItemsPage } from '@/features/items/pages/items-page'
+import { RequirementDetailPage } from '@/features/requirements/pages/requirement-detail-page'
+import { RequirementsPage } from '@/features/requirements/pages/requirements-page'
+import { TrackingPage } from '@/features/requirements/pages/tracking-page'
 import { ComponentsPage } from '@/features/showcase/pages/components-page'
 import { UsersPage } from '@/features/users/pages/users-page'
 import { Providers } from './providers'
@@ -40,7 +43,13 @@ export const router = createBrowserRouter([
           {
             element: <AppLayout />,
             children: [
-              { path: '/', element: <DashboardPage /> },
+              // La pantalla de inicio es la lista de requerimientos
+              { path: '/', element: <Navigate to="/requerimientos" replace /> },
+              { path: '/requerimientos', element: <RequirementsPage /> },
+              { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
+              { path: '/seguimiento', element: <TrackingPage /> },
+              // Pantallas de ejemplo (no están en el menú)
+              { path: '/panel', element: <DashboardPage /> },
               { path: '/items', element: <ItemsPage /> },
               { path: '/asistente', element: <AssistantPage /> },
               { path: '/perfil', element: <ProfilePage /> },

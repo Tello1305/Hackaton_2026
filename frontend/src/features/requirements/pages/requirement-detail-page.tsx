@@ -1,0 +1,157 @@
+import { ArrowLeft, CircleCheck, Lock, Pencil } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { EmptyState } from '@/components/data/empty-state'
+import { ErrorState } from '@/components/data/error-state'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader } from '@/components/ui/card'
+import { Progress } from '@/components/ui/progress'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/features/auth/auth-context'
+import { errorMessage } from '@/lib/api-error'
+import { formatDate, formatDateTime } from '@/lib/format'
+import { PriorityBadge, StatusBadge } from '../components/badges'
+import { CloseDialog } from '../components/close-dialog'
+import { ProgressForm } from '../components/progress-form'
+import { RequirementFormDialog } from '../components/requirement-form-dialog'
+import { RiskPanel } from '../components/risk-panel'
+import { UpdateTimeline } from '../components/update-timeline'
+import { useRequirement } from '../hooks'
+
+/** Un requerimiento completo: su avance, el historial con evidencias, sus riesgos y su cierre. */
+export function RequirementDetailPage() {
+  const id = Number(useParams().id)
+  const { user, hasRole } = useAuth()
+  const requirement = useRequirement(id)
+  const [editing, setEditing] = useState(false)
+  const [closing, setClosing] = useState(false)
+
+  const backLink = (
+    <Link to="/requerimientos" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
+      <ArrowLeft className="size-4" aria-hidden />
+      Requerimientos
+    </Link>
+  )
+
+  if (requirement.isPending) {
+    return (
+      <>
+        {backLink}
+        <div className="space-y-4" aria-busy="true" aria-label="Cargando requerimiento">
+          <Skeleton className="h-10 w-2/3" />
+          <Skeleton className="h-40 w-full" />
+          <Skeleton className="h-64 w-full" />
+        </div>
+      </>
+    )
+  }
+  if (requirement.isError) {
+    return (
+      <>
+        {backLink}
+        <Card>
+          <ErrorState message={errorMessage(requirement.error)} onRetry={() => requirement.refetch()} />
+        </Card>
+      </>
+    )
+  }
+
+  const data = requirement.data
+  const isClosed = data.status === 'CLOSED'
+  // El equipo (gerencia y equipo técnico) registra avances, riesgos y cierres. El backend también lo valida.
+  const isTeam = hasRole('ADMIN', 'SUPERVISOR')
+  const canEdit = !isClosed && (isTeam || data.createdBy.id === user?.id)
+  const canManage = !isClosed && isTeam
+
+  return (
+    <>
+      {backLink}
+
+      <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 lg:pr-72">
+        <div className="min-w-0">
+          <p className="tabular text-sm text-muted">{data.code}</p>
+          <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">{data.title}</h1>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <StatusBadge status={data.status} />
+            <PriorityBadge priority={data.priority} />
+            <span className="text-sm text-muted">
+              Registrado por {data.createdBy.name} el {formatDate(data.createdAt)}
+            </span>
+          </div>
+        </div>
+        {(canEdit || canManage) && (
+          <div className="flex flex-wrap gap-2">
+            {canEdit && (
+              <Button variant="secondary" onClick={() => setEditing(true)}>
+                <Pencil />
+                Editar
+              </Button>
+            )}
+            {canManage && (
+              <Button onClick={() => setClosing(true)}>
+                <CircleCheck />
+                Cerrar requerimiento
+              </Button>
+            )}
+          </div>
+        )}
+      </header>
+
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div className="space-y-5">
+          <Card>
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <p>
+                <span className="tabular font-display text-6xl leading-none font-semibold tracking-tight">{data.progress}%</span>
+                <span className="ml-2 text-muted">de avance</span>
+              </p>
+              <p className="text-sm text-muted">
+                {data.updates.length === 0
+                  ? 'Sin avances registrados'
+                  : `${data.updates.length} ${data.updates.length === 1 ? 'avance' : 'avances'} · último el ${formatDateTime(data.updates[0].createdAt)}`}
+              </p>
+            </div>
+            <Progress value={data.progress} label={`Avance de ${data.code}`} className="mt-4 h-3" />
+            {data.description && <p className="mt-5 max-w-prose whitespace-pre-line">{data.description}</p>}
+          </Card>
+
+          <Card>
+            <CardHeader title="Avances" description="Del más reciente al más antiguo." />
+            {canManage && (
+              <div className="mb-6">
+                <ProgressForm key={data.updates.length} requirementId={data.id} currentPercent={data.progress} />
+              </div>
+            )}
+            {data.updates.length === 0 ? (
+              <EmptyState
+                title="Todavía no hay avances"
+                description={canManage ? 'Registra el primero con el formulario de arriba.' : 'Cuando el equipo registre un avance, aparecerá aquí con sus evidencias.'}
+              />
+            ) : (
+              <UpdateTimeline updates={data.updates} />
+            )}
+          </Card>
+        </div>
+
+        <div className="space-y-5">
+          {isClosed && (
+            <Card>
+              <CardHeader title="Cierre" />
+              <p className="flex items-center gap-2 text-sm">
+                <Lock className="size-4 text-muted" aria-hidden />
+                Cerrado{data.closedBy ? ` por ${data.closedBy.name}` : ''}
+                {data.closedAt ? ` el ${formatDateTime(data.closedAt)}` : ''}
+              </p>
+              {data.closureNote && <p className="mt-3 whitespace-pre-line">{data.closureNote}</p>}
+              <p className="mt-3 text-sm text-muted">Ya no admite avances, riesgos ni cambios. Su historial se conserva.</p>
+            </Card>
+          )}
+          <RiskPanel requirementId={data.id} risks={data.risks} canManage={canManage} />
+        </div>
+      </div>
+
+      <RequirementFormDialog open={editing} onOpenChange={setEditing} requirement={data} />
+      <CloseDialog open={closing} onOpenChange={setClosing} requirement={data} />
+    </>
+  )
+}

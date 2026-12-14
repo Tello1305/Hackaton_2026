@@ -1,0 +1,360 @@
+package com.uai.hackaton_base.modules.requirements.application;
+
+import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementDetailResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RiskRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.RiskResponse;
+import com.uai.hackaton_base.modules.requirements.domain.Evidence;
+import com.uai.hackaton_base.modules.requirements.domain.EvidenceContent;
+import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
+import com.uai.hackaton_base.modules.requirements.domain.Requirement;
+import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
+import com.uai.hackaton_base.modules.requirements.domain.Risk;
+import com.uai.hackaton_base.modules.requirements.domain.RiskStatus;
+import com.uai.hackaton_base.modules.requirements.infrastructure.EvidenceContentRepository;
+import com.uai.hackaton_base.modules.requirements.infrastructure.EvidenceRepository;
+import com.uai.hackaton_base.modules.requirements.infrastructure.ProgressUpdateRepository;
+import com.uai.hackaton_base.modules.requirements.infrastructure.RequirementRepository;
+import com.uai.hackaton_base.modules.requirements.infrastructure.RiskRepository;
+import com.uai.hackaton_base.modules.users.domain.Role;
+import com.uai.hackaton_base.modules.users.domain.User;
+import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
+import com.uai.hackaton_base.shared.exception.BadRequestException;
+import com.uai.hackaton_base.shared.exception.ResourceNotFoundException;
+import com.uai.hackaton_base.shared.time.DateRange;
+import com.uai.hackaton_base.shared.time.DateRanges;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Reglas de los requerimientos:
+ *  - Cada avance pertenece a un requerimiento y deja su porcentaje (0 a 100) como el avance actual.
+ *  - Los avances y los riesgos nunca se borran: son el historial.
+ *  - Un requerimiento cerrado ya no admite cambios, y conserva su cierre y sus riesgos.
+ */
+@Service
+@RequiredArgsConstructor
+public class RequirementService {
+
+    /** Formatos de evidencia aceptados. Son los que el navegador muestra o reproduce directamente. */
+    private static final Set<String> EVIDENCE_TYPES = Set.of(
+            "image/png", "image/jpeg", "image/webp", "image/gif",
+            "video/mp4", "video/webm", "video/quicktime");
+
+    private static final int MAX_FILES_PER_UPDATE = 6;
+
+    /** Columnas por las que se puede ordenar la lista. Cualquier otra se ignora. */
+    private static final Set<String> SORTABLE = Set.of("id", "title", "status", "progress", "createdAt", "updatedAt");
+
+    private static final String CLOSED_MESSAGE = "Este requerimiento ya está cerrado y no admite cambios";
+
+    private final RequirementRepository requirementRepository;
+    private final ProgressUpdateRepository progressUpdateRepository;
+    private final RiskRepository riskRepository;
+    private final EvidenceRepository evidenceRepository;
+    private final EvidenceContentRepository evidenceContentRepository;
+    private final UserRepository userRepository;
+    private final DateRanges dateRanges;
+
+    @Value("${app.evidence.max-file-mb:25}")
+    private long maxFileMb;
+
+    // ---------------------------------------------------------------- Consultas
+
+    @Transactional(readOnly = true)
+    public Page<RequirementResponse> list(RequirementFilter filter, Pageable pageable) {
+        DateRange range = dateRanges.of(filter.from(), filter.to());
+        Page<Requirement> page = requirementRepository.findAll(
+                RequirementSpecifications.matching(filter, range), safeSort(pageable));
+        Map<Long, Long> openRisks = openRisksOf(page.getContent());
+        return page.map(requirement ->
+                RequirementResponse.from(requirement, openRisks.getOrDefault(requirement.getId(), 0L)));
+    }
+
+    @Transactional(readOnly = true)
+    public RequirementDetailResponse get(Long id) {
+        return detailOf(find(id));
+    }
+
+    /** Seguimiento: todos los avances registrados entre dos fechas, del más reciente al más antiguo. */
+    @Transactional(readOnly = true)
+    public Page<ProgressUpdateResponse> feed(LocalDate from, LocalDate to, Pageable pageable) {
+        DateRange range = dateRanges.of(from, to);
+        Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+                Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
+        return progressUpdateRepository
+                .findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(range.start(), range.end(), newestFirst)
+                .map(ProgressUpdateResponse::from);
+    }
+
+    /** Devuelve el archivo de una evidencia para verlo o descargarlo. */
+    @Transactional(readOnly = true)
+    public EvidenceFile loadEvidence(UUID evidenceId) {
+        Evidence evidence = evidenceRepository.findById(evidenceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado"));
+        EvidenceContent content = evidenceContentRepository.findById(evidenceId)
+                .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado"));
+        return new EvidenceFile(evidence.getFileName(), evidence.getContentType(), content.getData());
+    }
+
+    // ---------------------------------------------------------------- Requerimientos
+
+    @Transactional
+    public RequirementDetailResponse create(RequirementRequest request, User currentUser) {
+        Requirement requirement = Requirement.builder()
+                .title(request.title().trim())
+                .description(clean(request.description()))
+                .priority(request.priority())
+                .createdBy(userRepository.getReferenceById(currentUser.getId()))
+                .build();
+        return detailOf(requirementRepository.save(requirement));
+    }
+
+    /** Puede editarlo el equipo (gerencia o equipo técnico) o quien lo registró. */
+    @Transactional
+    public RequirementDetailResponse update(Long id, RequirementRequest request, User currentUser) {
+        Requirement requirement = findOpen(id);
+        boolean isTeam = currentUser.getRole() != Role.USER;
+        boolean isOwner = requirement.getCreatedBy().getId().equals(currentUser.getId());
+        if (!isTeam && !isOwner) {
+            throw new AccessDeniedException("Solo puede editarlo quien lo registró o el equipo");
+        }
+        requirement.setTitle(request.title().trim());
+        requirement.setDescription(clean(request.description()));
+        requirement.setPriority(request.priority());
+        return savedDetailOf(requirement);
+    }
+
+    @Transactional
+    public RequirementDetailResponse close(Long id, CloseRequest request, User currentUser) {
+        Requirement requirement = findOpen(id);
+        requirement.setStatus(RequirementStatus.CLOSED);
+        requirement.setClosedAt(now());
+        requirement.setClosedBy(userRepository.getReferenceById(currentUser.getId()));
+        requirement.setClosureNote(request == null ? null : clean(request.note()));
+        return savedDetailOf(requirement);
+    }
+
+    // ---------------------------------------------------------------- Avances
+
+    @Transactional
+    public RequirementDetailResponse addProgress(Long id, String description, Integer percent,
+                                                 List<MultipartFile> files, User currentUser) {
+        String text = clean(description);
+        if (text == null) {
+            throw new BadRequestException("Describe el avance");
+        }
+        if (text.length() > 2000) {
+            throw new BadRequestException("La descripción admite hasta 2000 caracteres");
+        }
+        if (percent == null || percent < 0 || percent > 100) {
+            throw new BadRequestException("El porcentaje de avance debe estar entre 0 y 100");
+        }
+        List<MultipartFile> attachments = files == null ? List.of()
+                : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
+        validateEvidences(attachments);
+
+        Requirement requirement = findOpen(id);
+
+        ProgressUpdate update = ProgressUpdate.builder()
+                .requirement(requirement)
+                .description(text)
+                .percent(percent)
+                .author(userRepository.getReferenceById(currentUser.getId()))
+                .build();
+        Instant uploadedAt = now();
+        for (MultipartFile file : attachments) {
+            update.getEvidences().add(Evidence.builder()
+                    .progressUpdate(update)
+                    .fileName(safeFileName(file.getOriginalFilename()))
+                    .contentType(file.getContentType())
+                    .size(file.getSize())
+                    .createdAt(uploadedAt)
+                    .build());
+        }
+        progressUpdateRepository.saveAndFlush(update);
+
+        // El contenido se guarda aparte, con el mismo id que la evidencia
+        for (int i = 0; i < attachments.size(); i++) {
+            UUID evidenceId = update.getEvidences().get(i).getId();
+            evidenceContentRepository.save(new EvidenceContent(evidenceId, bytesOf(attachments.get(i))));
+        }
+
+        requirement.setProgress(percent);
+        requirement.setStatus(RequirementStatus.IN_PROGRESS);
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
+    // ---------------------------------------------------------------- Riesgos
+
+    @Transactional
+    public RequirementDetailResponse addRisk(Long id, RiskRequest request, User currentUser) {
+        Requirement requirement = findOpen(id);
+        riskRepository.saveAndFlush(Risk.builder()
+                .requirement(requirement)
+                .description(request.description().trim())
+                .level(request.level())
+                .mitigation(clean(request.mitigation()))
+                .createdBy(userRepository.getReferenceById(currentUser.getId()))
+                .build());
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
+    }
+
+    /** Marca un riesgo como resuelto. El riesgo sigue en el historial. */
+    @Transactional
+    public RiskResponse mitigateRisk(Long riskId, MitigateRequest request) {
+        Risk risk = riskRepository.findById(riskId)
+                .orElseThrow(() -> new ResourceNotFoundException("Riesgo", riskId));
+        if (risk.getRequirement().isClosed()) {
+            throw new BadRequestException(CLOSED_MESSAGE);
+        }
+        if (risk.getStatus() == RiskStatus.MITIGATED) {
+            throw new BadRequestException("Este riesgo ya estaba mitigado");
+        }
+        String mitigation = request == null ? null : clean(request.mitigation());
+        if (mitigation != null) {
+            risk.setMitigation(mitigation);
+        }
+        risk.setStatus(RiskStatus.MITIGATED);
+        risk.setMitigatedAt(now());
+        risk.getRequirement().setUpdatedAt(now());
+        return RiskResponse.from(risk);
+    }
+
+    // ---------------------------------------------------------------- Apoyo
+
+    /** Cuántos riesgos abiertos tiene cada uno de estos requerimientos. */
+    Map<Long, Long> openRisksOf(Collection<Requirement> requirements) {
+        Map<Long, Long> counts = new HashMap<>();
+        if (requirements.isEmpty()) {
+            return counts;
+        }
+        List<Long> ids = requirements.stream().map(Requirement::getId).toList();
+        for (Object[] row : riskRepository.countByStatusPerRequirement(RiskStatus.OPEN, ids)) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        return counts;
+    }
+
+    private Requirement find(Long id) {
+        return requirementRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Requerimiento", id));
+    }
+
+    private Requirement findOpen(Long id) {
+        Requirement requirement = find(id);
+        if (requirement.isClosed()) {
+            throw new BadRequestException(CLOSED_MESSAGE);
+        }
+        return requirement;
+    }
+
+    /** Guarda los cambios pendientes y devuelve el requerimiento tal como quedó en la base de datos. */
+    private RequirementDetailResponse savedDetailOf(Requirement requirement) {
+        return detailOf(requirementRepository.saveAndFlush(requirement));
+    }
+
+    private RequirementDetailResponse detailOf(Requirement requirement) {
+        Long id = requirement.getId();
+        return new RequirementDetailResponse(
+                id,
+                requirement.getCode(),
+                requirement.getTitle(),
+                requirement.getDescription(),
+                requirement.getPriority(),
+                requirement.getStatus(),
+                requirement.getProgress(),
+                PersonSummary.from(requirement.getCreatedBy()),
+                requirement.getCreatedAt(),
+                requirement.getUpdatedAt(),
+                requirement.getClosedAt(),
+                PersonSummary.from(requirement.getClosedBy()),
+                requirement.getClosureNote(),
+                progressUpdateRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
+                        .map(ProgressUpdateResponse::from).toList(),
+                riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
+                        .map(RiskResponse::from).toList());
+    }
+
+    private void validateEvidences(List<MultipartFile> files) {
+        if (files.size() > MAX_FILES_PER_UPDATE) {
+            throw new BadRequestException("Puedes adjuntar hasta " + MAX_FILES_PER_UPDATE + " archivos por avance");
+        }
+        for (MultipartFile file : files) {
+            String name = safeFileName(file.getOriginalFilename());
+            if (file.getContentType() == null || !EVIDENCE_TYPES.contains(file.getContentType())) {
+                throw new BadRequestException("\"" + name + "\" no es una evidencia válida. "
+                        + "Usa imágenes (PNG, JPG, WEBP, GIF) o videos (MP4, WEBM, MOV)");
+            }
+            if (file.getSize() > maxFileMb * 1024 * 1024) {
+                throw new BadRequestException("\"" + name + "\" supera el máximo de " + maxFileMb + " MB por archivo");
+            }
+        }
+    }
+
+    /** Si piden ordenar por una columna que no existe, se usa el orden por defecto en vez de fallar. */
+    private Pageable safeSort(Pageable pageable) {
+        boolean valid = pageable.getSort().isSorted()
+                && pageable.getSort().stream().allMatch(order -> SORTABLE.contains(order.getProperty()));
+        Sort sort = valid ? pageable.getSort() : Sort.by(Sort.Order.desc("updatedAt"));
+        return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), sort.and(Sort.by(Sort.Order.desc("id"))));
+    }
+
+    private static byte[] bytesOf(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException ex) {
+            throw new UncheckedIOException("No se pudo leer el archivo adjunto", ex);
+        }
+    }
+
+    /** Se queda solo con el nombre del archivo, sin carpetas ni caracteres raros. */
+    private static String safeFileName(String original) {
+        String name = original == null ? "" : original.replace('\\', '/');
+        name = name.substring(name.lastIndexOf('/') + 1).replaceAll("[\\p{Cntrl}\"]", "").trim();
+        if (name.isEmpty()) {
+            return "archivo";
+        }
+        return name.length() > 200 ? name.substring(name.length() - 200) : name;
+    }
+
+    /** Texto sin espacios sobrantes; null si quedó vacío. */
+    private static String clean(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
+    }
+
+    private static Instant now() {
+        return Instant.now().truncatedTo(ChronoUnit.MICROS);
+    }
+}

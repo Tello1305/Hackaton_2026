@@ -1,0 +1,174 @@
+package com.uai.hackaton_base.modules.requirements.web;
+
+import com.uai.hackaton_base.modules.requirements.application.RequirementExportService;
+import com.uai.hackaton_base.modules.requirements.application.RequirementService;
+import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementDetailResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.RequirementResponse;
+import com.uai.hackaton_base.modules.requirements.application.dto.RiskRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.RiskResponse;
+import com.uai.hackaton_base.modules.requirements.domain.Priority;
+import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
+import com.uai.hackaton_base.modules.users.domain.User;
+import com.uai.hackaton_base.shared.api.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
+
+import java.net.URI;
+import java.time.LocalDate;
+import java.util.List;
+
+/**
+ * Rutas de requerimientos, avances y riesgos.
+ * Ver y exportar: cualquier usuario con sesión. Registrar un requerimiento: también cualquiera (lo pide el cliente).
+ * Registrar avances y riesgos, y cerrar: solo el equipo (roles ADMIN y SUPERVISOR).
+ */
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
+public class RequirementController {
+
+    private static final String TEAM_ONLY = "hasAnyRole('ADMIN','SUPERVISOR')";
+    private static final MediaType XLSX = MediaType.parseMediaType(
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+    private final RequirementService requirementService;
+    private final RequirementExportService exportService;
+
+    // ---------------------------------------------------------------- Consultas
+
+    @GetMapping("/requirements")
+    public ResponseEntity<ApiResponse<Page<RequirementResponse>>> list(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) RequirementStatus status,
+            @RequestParam(required = false) Priority priority,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable) {
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to);
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.list(filter, pageable)));
+    }
+
+    @GetMapping("/requirements/{id}")
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> get(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.get(id)));
+    }
+
+    /** Seguimiento: avances de todos los requerimientos entre dos fechas. */
+    @GetMapping("/progress")
+    public ResponseEntity<ApiResponse<Page<ProgressUpdateResponse>>> feed(
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @PageableDefault(size = 20) Pageable pageable) {
+        return ResponseEntity.ok(ApiResponse.ok(requirementService.feed(from, to, pageable)));
+    }
+
+    /** Descarga el Excel con los mismos filtros que la lista. */
+    @GetMapping("/requirements/export")
+    public ResponseEntity<byte[]> export(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) RequirementStatus status,
+            @RequestParam(required = false) Priority priority,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to);
+        String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
+        byte[] workbook = exportService.export(filter, baseUrl);
+        return ResponseEntity.ok()
+                .contentType(XLSX)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("requerimientos-" + LocalDate.now() + ".xlsx").build().toString())
+                .body(workbook);
+    }
+
+    // ---------------------------------------------------------------- Requerimientos
+
+    @PostMapping("/requirements")
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> create(
+            @Valid @RequestBody RequirementRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        RequirementDetailResponse created = requirementService.create(request, currentUser);
+        URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+                .path("/{id}").buildAndExpand(created.id()).toUri();
+        return ResponseEntity.created(location).body(ApiResponse.ok("Requerimiento registrado", created));
+    }
+
+    @PutMapping("/requirements/{id}")
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> update(
+            @PathVariable Long id,
+            @Valid @RequestBody RequirementRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Requerimiento actualizado",
+                requirementService.update(id, request, currentUser)));
+    }
+
+    @PostMapping("/requirements/{id}/close")
+    @PreAuthorize(TEAM_ONLY)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> close(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) CloseRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Requerimiento cerrado",
+                requirementService.close(id, request, currentUser)));
+    }
+
+    // ---------------------------------------------------------------- Avances
+
+    /** Registra un avance. Se envía como formulario (multipart) porque puede llevar imágenes y videos. */
+    @PostMapping(value = "/requirements/{id}/progress", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize(TEAM_ONLY)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> addProgress(
+            @PathVariable Long id,
+            @RequestParam(required = false) String description,
+            @RequestParam(required = false) Integer percent,
+            @RequestParam(required = false) List<MultipartFile> files,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Avance registrado",
+                requirementService.addProgress(id, description, percent, files, currentUser)));
+    }
+
+    // ---------------------------------------------------------------- Riesgos
+
+    @PostMapping("/requirements/{id}/risks")
+    @PreAuthorize(TEAM_ONLY)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> addRisk(
+            @PathVariable Long id,
+            @Valid @RequestBody RiskRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Riesgo registrado",
+                requirementService.addRisk(id, request, currentUser)));
+    }
+
+    @PutMapping("/risks/{riskId}/mitigate")
+    @PreAuthorize(TEAM_ONLY)
+    public ResponseEntity<ApiResponse<RiskResponse>> mitigateRisk(
+            @PathVariable Long riskId,
+            @Valid @RequestBody(required = false) MitigateRequest request) {
+        return ResponseEntity.ok(ApiResponse.ok("Riesgo mitigado", requirementService.mitigateRisk(riskId, request)));
+    }
+}
