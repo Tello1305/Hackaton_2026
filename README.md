@@ -200,6 +200,69 @@ repite entre cuentas y se guarda siempre igual: `+`, código de país y número,
 - **En otra entidad** (por ejemplo, el teléfono de un cliente): anota el campo del DTO con `@Phone` y guarda
   `PhoneNumbers.normalize(valor)`. Están en `shared/validation`.
 
+## Lectura desde n8n (bot de WhatsApp)
+
+n8n lee los datos directamente de la base, con un usuario que **solo puede leer** unas vistas preparadas para el bot.
+No ve contraseñas, emails ni archivos, y no puede escribir nada.
+
+Las vistas están en el esquema `bot`, con nombres y valores en español, las fechas en hora de Lima y el código
+`REQ-001` ya armado:
+
+| Vista | Para responder |
+|---|---|
+| `bot.resumen` | "¿Cómo va el proyecto?" (una fila: totales por estado, avance promedio, riesgos abiertos) |
+| `bot.requerimientos` | "¿Cómo va REQ-012?", "¿cuáles están pendientes?" |
+| `bot.avances` | "¿Qué se avanzó hoy / esta semana?" |
+| `bot.evidencias` | Qué imágenes y videos tiene cada avance |
+| `bot.riesgos` | "¿Qué riesgos siguen abiertos?" |
+| `bot.reportes` | "¿Cuál fue el último reporte?" (incluye el resumen) |
+| `bot.usuarios` | Reconocer a quien escribe por su número de WhatsApp |
+
+**Crearlas:** ejecuta una vez [`backend/database/vistas-bot.sql`](backend/database/vistas-bot.sql) (por ejemplo en el
+SQL Editor de Supabase), cuando las tablas ya existan. El backend no crea estas vistas.
+
+**Activar el usuario de lectura:** nace sin contraseña y sin poder conectarse. Actívalo en el SQL Editor de Supabase:
+
+```sql
+alter role n8n_lector with login password 'UNA-CONTRASEÑA-LARGA-Y-NUEVA';
+```
+
+**Credencial en n8n** (nodo **Postgres**; el nodo "Supabase" no sirve, porque usa la API pública y estos esquemas no están publicados):
+
+| Campo | Valor |
+|---|---|
+| Host y puerto | Los del **Session pooler** del panel de Supabase (botón Connect), puerto `5432` |
+| Database | `postgres` |
+| User | `n8n_lector.REFERENCIA-DEL-PROYECTO` (igual que `postgres.REFERENCIA`, cambiando el nombre) |
+| Password | La que pusiste al activarlo |
+| SSL | Activado (`require`) |
+
+Consultas de ejemplo:
+
+```sql
+-- Quién escribe (el número llega de WhatsApp; guárdalo con + y código de país)
+select nombre, rol from bot.usuarios where telefono = '+51987654321' and activo;
+
+-- Cómo va un requerimiento
+select codigo, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos where codigo = 'REQ-001';
+
+-- Qué se avanzó en los últimos 7 días
+select fecha, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
+where fecha >= (select hoy from bot.resumen) - 6 order by fecha desc;
+
+-- Riesgos que necesitan atención
+select codigo, requerimiento, nivel, descripcion, plan_de_mitigacion from bot.riesgos
+where estado = 'Abierto' and not requerimiento_cerrado;
+```
+
+A tener en cuenta:
+
+- Es solo lectura. Para registrar algo desde fuera hay que llamar a la API del backend, donde viven las reglas.
+- Cada consulta se corta a los 15 segundos.
+- Si cambias el tipo o el tamaño de una columna en una entidad Java, el backend no podrá aplicarlo mientras una vista
+  la use: borra el esquema (`drop schema bot cascade;`), arranca el backend y vuelve a ejecutar `vistas-bot.sql`.
+- Para cortar el acceso: `alter role n8n_lector with nologin;`.
+
 ## Inteligencia artificial
 
 El asistente necesita una clave de Anthropic (Claude). Se define como variable de entorno antes de arrancar el backend:
@@ -238,7 +301,8 @@ cualquier rol puede usarlo sin riesgo. Tiene seis consultas:
 | "¿Qué riesgos siguen abiertos?" | `riesgosAbiertos` |
 | "¿Cuál fue el último reporte?" | `ultimosReportes` |
 
-Estas mismas consultas sirven para el bot de WhatsApp: basta con pasarle al asistente el mensaje de la persona.
+Si el bot puede llamar al backend, basta con pasarle al asistente el mensaje de la persona (`POST /api/ai/chat`).
+Si no (por ejemplo, n8n en la nube y el backend en una PC), n8n lee las vistas del esquema `bot` (ver más arriba).
 
 ## Cómo está organizado
 
