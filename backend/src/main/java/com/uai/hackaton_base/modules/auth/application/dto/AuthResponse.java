@@ -7,9 +7,9 @@ public record AuthResponse(
         String token,
         UserSummary user
 ) {
-    public record UserSummary(Long id, String name, String email, Role role) {
+    public record UserSummary(Long id, String name, String email, String phone, Role role) {
         public static UserSummary from(User user) {
-            return new UserSummary(user.getId(), user.getName(), user.getEmail(), user.getRole());
+            return new UserSummary(user.getId(), user.getName(), user.getEmail(), user.getPhone(), user.getRole());
         }
     }
 }

@@ -41,11 +41,11 @@ Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como 
 | POST   | `/api/auth/register` | `{name, email, password}` → token + usuario con rol USER (pública) |
 | POST   | `/api/auth/login` | `{email, password}` → token + usuario (pública) |
 | GET    | `/api/auth/me` | Usuario del token |
-| PUT    | `/api/auth/me` | Editar mi nombre `{name}` |
+| PUT    | `/api/auth/me` | Editar mi nombre y mi número de WhatsApp `{name, phone}` |
 | PUT    | `/api/auth/me/password` | Cambiar mi contraseña `{currentPassword, newPassword}` |
-| GET    | `/api/users?search=&role=&page=0&size=10` | Lista paginada de usuarios (ADMIN) |
-| POST   | `/api/users` | Crear usuario `{name, email, password, role}` (ADMIN) |
-| PUT    | `/api/users/{id}` | Editar `{name, email, role, active}` (ADMIN) |
+| GET    | `/api/users?search=&role=&page=0&size=10` | Lista paginada de usuarios; `search` busca en nombre, email y número (ADMIN) |
+| POST   | `/api/users` | Crear usuario `{name, email, password, role, phone?}` (ADMIN) |
+| PUT    | `/api/users/{id}` | Editar `{name, email, role, active, phone}`; `phone` vacío quita el número (ADMIN) |
 | PUT    | `/api/users/{id}/password` | Restablecer contraseña `{password}` (ADMIN) |
 | DELETE | `/api/users/{id}` | Eliminar usuario (ADMIN) |
 | GET    | `/api/items?name=&status=` | Lista con filtros opcionales |
@@ -73,6 +73,7 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
 | `JWT_SECRET` | Clave para firmar los tokens (mínimo 32 caracteres) | valor de ejemplo |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador inicial | `admin@hackaton.com`, `admin123` |
+| `ADMIN_PHONE` | Número de WhatsApp del administrador inicial, con código de país | sin número |
 | `ANTHROPIC_API_KEY` | Clave de Claude para el asistente | sin configurar |
 | `AI_PROVIDER` | `anthropic` u `ollama` | `anthropic` |
 | `AI_MODEL` | Modelo de Claude | `claude-sonnet-5-5` |

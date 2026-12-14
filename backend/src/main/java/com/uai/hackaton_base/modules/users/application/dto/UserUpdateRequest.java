@@ -1,6 +1,7 @@
 package com.uai.hackaton_base.modules.users.application.dto;
 
 import com.uai.hackaton_base.modules.users.domain.Role;
+import com.uai.hackaton_base.shared.validation.Phone;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -20,6 +21,10 @@ public record UserUpdateRequest(
         Role role,
 
         @NotNull(message = "Indica si la cuenta está activa")
-        Boolean active
+        Boolean active,
+
+        /** Número de WhatsApp con código de país. Vacío quita el número. */
+        @Phone
+        String phone
 ) {
 }

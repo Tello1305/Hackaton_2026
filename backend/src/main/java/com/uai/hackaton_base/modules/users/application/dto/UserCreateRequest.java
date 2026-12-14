@@ -1,6 +1,7 @@
 package com.uai.hackaton_base.modules.users.application.dto;
 
 import com.uai.hackaton_base.modules.users.domain.Role;
+import com.uai.hackaton_base.shared.validation.Phone;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -21,6 +22,10 @@ public record UserCreateRequest(
         String password,
 
         @NotNull(message = "El rol es obligatorio")
-        Role role
+        Role role,
+
+        /** Número de WhatsApp con código de país. Opcional. */
+        @Phone
+        String phone
 ) {
 }

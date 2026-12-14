@@ -20,6 +20,8 @@ export interface SessionUser {
   id: number
   name: string
   email: string
+  /** Número de WhatsApp en formato internacional ("+51987654321"), o null si no tiene. */
+  phone: string | null
   role: Role
 }
 

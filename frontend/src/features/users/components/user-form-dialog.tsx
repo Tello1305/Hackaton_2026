@@ -12,12 +12,14 @@ import { Switch } from '@/components/ui/switch'
 import { PasswordInput } from '@/features/auth/components/password-input'
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, ROLES } from '@/features/auth/types'
 import { applyFieldErrors, errorMessage } from '@/lib/api-error'
+import { optionalPhone, phoneOrNull } from '@/lib/phone'
 import { useUserMutations } from '../hooks'
 import type { User } from '../types'
 
 const schema = z.object({
   name: z.string().trim().min(1, 'Escribe el nombre').max(120, 'Usa 120 caracteres como máximo'),
   email: z.string().trim().min(1, 'Escribe el email').email('Ese email no tiene un formato válido'),
+  phone: optionalPhone,
   // La contraseña solo se pide al crear; al editar se cambia desde "Cambiar contraseña"
   password: z.string().max(100, 'Usa 100 caracteres como máximo'),
   role: z.enum(ROLES),
@@ -50,21 +52,22 @@ export function UserFormDialog({ open, onOpenChange, user, isSelf }: UserFormDia
 
   useEffect(() => {
     if (open) {
-      reset({ name: user?.name ?? '', email: user?.email ?? '', password: '', role: user?.role ?? 'USER', active: user?.active ?? true })
+      reset({ name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '', password: '', role: user?.role ?? 'USER', active: user?.active ?? true })
     }
   }, [open, user, reset])
 
-  const onSubmit = handleSubmit(async ({ password, ...values }) => {
+  const onSubmit = handleSubmit(async ({ password, phone, ...rest }) => {
     if (!isEditing && password.length < 6) {
       setError('password', { message: 'Usa al menos 6 caracteres' })
       return
     }
+    const values = { ...rest, phone: phoneOrNull(phone) }
     try {
       if (isEditing) {
         await update.mutateAsync({ id: user.id, input: values })
         toast.success('Usuario actualizado')
       } else {
-        await create.mutateAsync({ name: values.name, email: values.email, role: values.role, password })
+        await create.mutateAsync({ name: values.name, email: values.email, phone: values.phone, role: values.role, password })
         toast.success('Usuario creado')
       }
       onOpenChange(false)
@@ -98,6 +101,13 @@ export function UserFormDialog({ open, onOpenChange, user, isSelf }: UserFormDia
         </FormField>
         <FormField label="Email" error={errors.email?.message}>
           <Input type="email" autoComplete="off" {...register('email')} />
+        </FormField>
+        <FormField
+          label="Número de WhatsApp"
+          error={errors.phone?.message}
+          hint="Opcional, con código de país. El bot de WhatsApp reconoce a la persona por este número."
+        >
+          <Input type="tel" inputMode="tel" autoComplete="off" placeholder="+51 987 654 321" {...register('phone')} />
         </FormField>
         {!isEditing && (
           <FormField label="Contraseña inicial" error={errors.password?.message} hint="Mínimo 6 caracteres. La persona puede cambiarla desde su perfil.">

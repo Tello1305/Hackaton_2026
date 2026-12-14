@@ -41,6 +41,13 @@ public class User extends BaseEntity implements UserDetails {
     @Column(nullable = false)
     private String password;
 
+    /**
+     * Número de WhatsApp en formato internacional sin espacios, por ejemplo "+51987654321" (ver PhoneNumbers).
+     * Es opcional y no se repite: el bot de WhatsApp reconoce a la persona por este número.
+     */
+    @Column(unique = true, length = 20)
+    private String phone;
+
     @Builder.Default
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)

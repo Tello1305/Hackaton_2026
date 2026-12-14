@@ -3,6 +3,7 @@ package com.uai.hackaton_base.modules.users.application;
 import com.uai.hackaton_base.modules.users.domain.Role;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
+import com.uai.hackaton_base.shared.validation.PhoneNumbers;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +34,10 @@ public class AdminUserSeeder implements CommandLineRunner {
     @Value("${app.admin.password:admin123}")
     private String adminPassword;
 
+    /** Número de WhatsApp del administrador inicial (opcional). */
+    @Value("${app.admin.phone:}")
+    private String adminPhone;
+
     @Override
     @Transactional
     public void run(String... args) {
@@ -43,10 +48,18 @@ public class AdminUserSeeder implements CommandLineRunner {
         User admin = userRepository.findByEmail(email).orElseGet(User::new);
         admin.setName(adminName);
         admin.setEmail(email);
+        admin.setPhone(configuredPhone());
         admin.setPassword(passwordEncoder.encode(adminPassword));
         admin.setRole(Role.ADMIN);
         admin.setActive(true);
         userRepository.save(admin);
         log.info("Administrador inicial listo: {} (cambia su contraseña desde 'Mi perfil')", email);
+    }
+
+    private String configuredPhone() {
+        if (!PhoneNumbers.isValid(adminPhone)) {
+            throw new IllegalStateException("ADMIN_PHONE no es un número válido. " + PhoneNumbers.FORMAT_MESSAGE);
+        }
+        return PhoneNumbers.normalize(adminPhone);
     }
 }
