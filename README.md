@@ -144,6 +144,22 @@ Reglas que el sistema hace cumplir:
 - Al cerrarlo el equipo, queda **esperando la conformidad del cliente** (ver más abajo).
 - Las pantallas se vuelven a consultar solas cada 15 segundos: el cliente ve un avance nuevo sin recargar.
 
+### Inicio: un tablero para cada rol
+
+Al entrar, cada persona ve un tablero con indicadores calculados con los datos reales (se actualiza solo). No ven
+lo mismo, porque no deciden lo mismo:
+
+| Rol | Qué ve |
+|---|---|
+| **Gerencia** | Indicadores para decidir: avance promedio, cuántos esperan conformidad, riesgos abiertos y altos, avances de la semana frente a la anterior, **cuánto se tarda del pedido al cierre y del cierre a la conformidad**, qué parte de las entregas devuelve el cliente y cuántos están parados. Además: la lista "Necesita atención", el estado de los requerimientos, la actividad por día y el trabajo de cada persona del equipo |
+| **Equipo técnico** | Lo que hay que hacer ahora: en progreso, sin empezar, devueltos por el cliente y riesgos; la lista "Por atender" (primero lo devuelto y los riesgos altos) y, aparte, lo que ya solo espera al cliente |
+| **Cliente** | Cómo va lo que pidió: sus requerimientos con su avance, los últimos avances con sus evidencias y, destacado, lo que espera su conformidad |
+
+El menú también cambia: el cliente solo tiene Inicio, Requerimientos y Asistente; el equipo añade Seguimiento y
+Reportes; la gerencia, además, Usuarios.
+
+Los cálculos están en un solo sitio (`DashboardService`) y respetan lo que puede ver cada persona.
+
 ### Conformidad del cliente
 
 Cerrar un requerimiento no es el final: falta que el cliente diga si lo entregado cumple lo que pidió.
@@ -419,7 +435,7 @@ features/               un módulo por tema, igual que en el backend
   requirements/         requerimientos, detalle con avances y evidencias, seguimiento por fecha
   reports/              lista de reportes, generación y vista del reporte
   items/                CRUD DE EJEMPLO (plantilla para copiar), en /items
-  dashboard/            panel con indicadores y gráficos (datos de ejemplo), en /panel
+  dashboard/            Inicio: el tablero con indicadores reales, distinto para cada rol
   assistant/            chat con la IA
   showcase/             catálogo de componentes
 components/
@@ -434,7 +450,7 @@ styles/index.css        colores, tipografías y radios de todo el sistema
 Dentro de cada módulo de `features/`: `types.ts` (datos), `api.ts` (llamadas al backend), `hooks.ts` (consultas con caché), `components/` y `pages/`.
 
 La pantalla `/componentes` muestra todas las piezas funcionando, con la ruta del archivo de cada una.
-Esa pantalla, `/items` y `/panel` son de ejemplo: siguen existiendo, pero ya no están en el menú.
+Esa pantalla y `/items` son de ejemplo: siguen existiendo, pero ya no están en el menú.
 
 ## Recetas para el día de la hackathon
 
@@ -465,10 +481,12 @@ otro tema: cada método con `@Tool` es una consulta o una acción que la IA deci
 es lo que la IA lee para saber para qué sirve. Si es una clase nueva, agrégala en el constructor de
 `AssistantService`, en `.defaultTools(...)`. `ItemTools.java` es un ejemplo con acciones que sí modifican datos.
 
-### Conectar el panel a datos reales
+### Añadir un indicador al tablero
 
-El panel usa datos inventados de `features/dashboard/data/demo-data.ts`. Sustituye cada bloque por una consulta
-al backend (mira `features/items/hooks.ts` como ejemplo) y quita la etiqueta "Datos de ejemplo".
+1. Calcúlalo en `backend/.../modules/requirements/application/DashboardService.java` y añade el campo a `DashboardResponse`.
+2. Añade el mismo campo en `frontend/src/features/dashboard/types.ts`.
+3. Muéstralo con `<StatCard>` (o un gráfico de `components/charts/`) en la vista del rol que lo necesite, dentro de
+   `features/dashboard/views/`.
 
 ### Cambiar el nombre y los colores
 
