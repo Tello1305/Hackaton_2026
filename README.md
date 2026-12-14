@@ -527,5 +527,8 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
   En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
 - Crea las cuentas de la demo desde la pantalla Usuarios (una de Equipo técnico y una de Cliente), para mostrar
   qué ve cada rol. Entran solas en el proyecto BOSS.
-- Para no enseñar pantallas vacías, `backend/database/datos-demo.sql` carga un proyecto de ejemplo ("BOSS" para IBR)
-  con requerimientos, avances, riesgos y un reporte. No toca lo que ya exista.
+- Para no enseñar pantallas vacías, `backend/database/datos-demo.sql` deja BOSS con un ejemplo de cada cosa:
+  requerimientos en todos los estados (uno esperando la conformidad del cliente y otro ya conforme), avances con
+  capturas, riesgos y un reporte. No borra ni duplica lo que ya exista, y solo se carga una vez.
+  Crea dos cuentas de demo (Lucía Ramos, cliente, y Diego Paredes, equipo técnico) **sin contraseña**: para entrar
+  con ellas, ponles una desde la pantalla Usuarios.
