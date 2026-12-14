@@ -68,6 +68,7 @@ export function useRequirementMutations() {
         queryClient.invalidateQueries({ queryKey: ['projects'] })
       },
     }),
+    addAttachments: useMutation({ mutationFn: ({ id, files }: { id: number; files: File[] }) => requirementsApi.addAttachments(id, files), onSuccess: refresh }),
     addProgress: useMutation({ mutationFn: ({ id, input }: { id: number; input: ProgressInput }) => requirementsApi.addProgress(id, input), onSuccess: refresh }),
     addRisk: useMutation({ mutationFn: ({ id, input }: { id: number; input: RiskInput }) => requirementsApi.addRisk(id, input), onSuccess: refresh }),
     mitigateRisk: useMutation({ mutationFn: ({ riskId, mitigation }: { riskId: number; mitigation: string }) => requirementsApi.mitigateRisk(riskId, mitigation), onSuccess: refresh }),

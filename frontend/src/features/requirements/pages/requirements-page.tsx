@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { ClipboardList, Plus, SearchX, ShieldAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { DataTable } from '@/components/data/data-table'
 import { EmptyState } from '@/components/data/empty-state'
 import { ErrorState } from '@/components/data/error-state'
@@ -78,7 +78,6 @@ const columns: ColumnDef<Requirement>[] = [
 
 /** Lista de requerimientos con búsqueda, filtros por estado, prioridad y fechas, y exportación a Excel. */
 export function RequirementsPage() {
-  const navigate = useNavigate()
   // Un cliente ve solo los requerimientos que registró; el equipo los ve todos. Lo decide el backend.
   const { hasRole } = useAuth()
   const isClient = hasRole('USER')
@@ -229,7 +228,10 @@ export function RequirementsPage() {
         open={formOpen}
         onOpenChange={setFormOpen}
         defaultProjectId={projectIdOf(project)}
-        onCreated={(created) => navigate(`/requerimientos/${created.id}`)}
+        // Recién creado todavía no tiene avances que ver: se queda en la lista, donde aparece el primero
+        onCreated={() => {
+          setPage(0)
+        }}
       />
     </>
   )

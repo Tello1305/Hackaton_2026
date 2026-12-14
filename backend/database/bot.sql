@@ -194,6 +194,7 @@ as $$
     join app.progress_updates p on p.id = e.progress_update_id
     join app.requirements r on r.id = p.requirement_id
     where r.id in (select bot.visibles(usuario)) and bot.coincide(r.id, fotos.codigo)
+      and e.external_url is null   -- un enlace no tiene archivo que enviar
       and e.size <= 16 * 1024 * 1024
     order by p.created_at desc, e.file_name
     limit 10
@@ -233,7 +234,7 @@ fichas as (
                                     || coalesce((select ' [' || string_agg(
                                                      case when e.content_type like 'video/%' then 'video ' else 'foto ' end
                                                      || e.file_name || ', evidencia_id ' || e.id, '; ' order by e.file_name) || ']'
-                                                 from app.evidences e where e.progress_update_id = p.id), ''),
+                                                 from app.evidences e where e.progress_update_id = p.id and e.external_url is null), ''),
                                     '' order by p.created_at desc, p.id desc)
                from (select * from app.progress_updates p2 where p2.requirement_id = r.id
                       order by p2.created_at desc, p2.id desc limit 6) p

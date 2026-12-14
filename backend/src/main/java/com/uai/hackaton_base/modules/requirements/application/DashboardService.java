@@ -49,9 +49,9 @@ public class DashboardService {
     /** Días sin actividad a partir de los cuales un requerimiento abierto se considera parado. */
     private static final int STALE_AFTER_DAYS = RequirementInsightsService.STALE_AFTER_DAYS;
     /** Días que muestra el gráfico de actividad (incluido hoy). */
-    private static final int ACTIVITY_DAYS = 14;
-    /** Periodo sobre el que se cuenta el trabajo de cada persona del equipo. */
-    private static final int TEAM_DAYS = 30;
+    private static final int ACTIVITY_DAYS = 35;
+    /** Periodo sobre el que se cuentan el trabajo del equipo, las evidencias y el tiempo de aviso: el mismo del gráfico. */
+    private static final int TEAM_DAYS = ACTIVITY_DAYS;
     private static final int MAX_ATTENTION = 10;
     private static final int MAX_TEAM = 8;
 
@@ -97,7 +97,8 @@ public class DashboardService {
                         && requirement.getUpdatedAt().isBefore(staleBefore))
                 .toList();
 
-        // Avances de los últimos 30 días: de ahí salen la actividad por día y el trabajo de cada persona
+        // Avances de las últimas cinco semanas: de ahí salen la actividad por día, el trabajo de cada persona,
+        // la cobertura de evidencias y el tiempo que tarda el cliente en ver un avance
         LocalDate today = LocalDate.now(dateRanges.zone());
         Instant since = today.minusDays(TEAM_DAYS - 1L).atStartOfDay(dateRanges.zone()).toInstant();
         List<ProgressUpdate> updates = ids.isEmpty() ? List.of()
@@ -124,6 +125,12 @@ public class DashboardService {
                         .map(requirement -> Duration.between(requirement.getClosedAt(), requirement.getApprovedAt())).toList()),
                 reviews.isEmpty() ? null : (int) Math.round(100.0
                         * reviews.stream().filter(review -> review.getDecision() == ReviewDecision.RETURNED).count() / reviews.size()),
+                averageMinutes(updates.stream()
+                        .filter(update -> update.getSeenByClientAt() != null)
+                        .map(update -> Duration.between(update.getCreatedAt(), update.getSeenByClientAt())).toList()),
+                updates.stream().filter(update -> update.getSeenByClientAt() != null).count(),
+                updates.isEmpty() ? null : (int) Math.round(100.0
+                        * updates.stream().filter(update -> !update.getEvidences().isEmpty()).count() / updates.size()),
                 countBetween(updates, now.minus(7, ChronoUnit.DAYS), now.plusSeconds(60)),
                 countBetween(updates, now.minus(14, ChronoUnit.DAYS), now.minus(7, ChronoUnit.DAYS)),
                 activity(updates, today),
@@ -143,14 +150,15 @@ public class DashboardService {
         return days;
     }
 
-    /** Cuántos avances registró cada persona y en cuántos requerimientos distintos, de más a menos. */
+    /** Cuántos avances registró cada persona y en cuántos requerimientos distintos. */
     private static List<PersonLoad> team(List<ProgressUpdate> updates) {
         Map<String, List<ProgressUpdate>> byAuthor = updates.stream()
                 .collect(Collectors.groupingBy(update -> update.getAuthor().getName(), LinkedHashMap::new, Collectors.toList()));
         return byAuthor.entrySet().stream()
                 .map(entry -> new PersonLoad(entry.getKey(), entry.getValue().size(),
                         entry.getValue().stream().map(update -> update.getRequirement().getId()).distinct().count()))
-                .sorted(Comparator.comparingLong(PersonLoad::updates).reversed().thenComparing(PersonLoad::name))
+                // Por nombre, no de más a menos: es para ver la carga de cada uno, no para compararlos
+                .sorted(Comparator.comparing(PersonLoad::name))
                 .limit(MAX_TEAM)
                 .toList();
     }
@@ -199,6 +207,15 @@ public class DashboardService {
         }
         double days = durations.stream().mapToLong(Duration::toMinutes).average().orElse(0) / (60.0 * 24);
         return Math.round(days * 10) / 10.0;
+    }
+
+    /** Promedio en minutos, con un decimal. Vacío si no hay nada que promediar. */
+    private static Double averageMinutes(List<Duration> durations) {
+        if (durations.isEmpty()) {
+            return null;
+        }
+        double minutes = durations.stream().mapToLong(duration -> Math.max(0, duration.toSeconds())).average().orElse(0) / 60.0;
+        return Math.round(minutes * 10) / 10.0;
     }
 
     private static long countBetween(List<ProgressUpdate> updates, Instant from, Instant to) {

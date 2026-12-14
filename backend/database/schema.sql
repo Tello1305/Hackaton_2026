@@ -14,6 +14,7 @@
 -- Cómo se relacionan las tablas:
 --
 --   projects ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
+--      │              │ └──────────────────────────────< evidences (adjuntos del pedido)
 --      │              │
 --      │              ├──< risks
 --      │              └──< client_reviews
@@ -157,12 +158,16 @@ create table if not exists app.progress_updates (
     description     varchar(2000) not null,
     percent         integer       not null,
     author_id       bigint        not null,
+    seen_by_client_at timestamp(6) with time zone,
     created_at      timestamp(6) with time zone not null,
     updated_at      timestamp(6) with time zone not null,
     constraint progress_updates_pkey primary key (id),
     constraint fk8g55pjudkbwea2tgtuoshf87c foreign key (requirement_id) references app.requirements (id),
     constraint fkaal0n3pfofkvv7c2f1wk7xb9q foreign key (author_id) references app.users (id)
 );
+-- Si la tabla ya existía, se le añade la columna con la que se mide cuánto tarda el cliente en ver un avance
+alter table app.progress_updates add column if not exists seen_by_client_at timestamp(6) with time zone;
+comment on column app.progress_updates.seen_by_client_at is 'Cuándo vio el cliente este avance por primera vez. Vacío = todavía no lo ha visto';
 comment on table  app.progress_updates         is 'Avances de un requerimiento. Juntos son su historial';
 comment on column app.progress_updates.percent is 'Porcentaje en que queda el requerimiento con este avance, de 0 a 100';
 
@@ -171,11 +176,15 @@ create index if not exists idx_progress_updates_created_at  on app.progress_upda
 create index if not exists idx_progress_updates_author      on app.progress_updates (author_id);
 
 -- -------------------------------------------------------------------------------------
--- evidences: las imágenes y videos de un avance (solo sus datos; el archivo va aparte)
+-- evidences: imágenes y videos (solo sus datos; el archivo va aparte). Cada una pertenece a un avance
+-- (la evidencia de lo hecho) o directamente al requerimiento (lo que adjunta quien lo pide, el "antes").
+-- Si external_url tiene valor, es un enlace a algo que ya está en internet y no hay archivo guardado.
 -- -------------------------------------------------------------------------------------
 create table if not exists app.evidences (
     id                  uuid         not null,
-    progress_update_id  bigint       not null,
+    progress_update_id  bigint,
+    requirement_id      bigint,
+    external_url        varchar(1000),
     file_name           varchar(255) not null,
     content_type        varchar(100) not null,
     size                bigint       not null,
@@ -183,11 +192,29 @@ create table if not exists app.evidences (
     constraint evidences_pkey primary key (id),
     constraint fktqxel0ocmtmqiembmlbk4jcdx foreign key (progress_update_id) references app.progress_updates (id)
 );
-comment on table  app.evidences      is 'Imágenes y videos adjuntos a un avance';
+-- Para una base creada antes de que existieran los adjuntos del pedido y los enlaces:
+alter table app.evidences alter column progress_update_id drop not null;
+alter table app.evidences add column if not exists requirement_id bigint;
+alter table app.evidences add column if not exists external_url varchar(1000);
+do $$ begin
+    if not exists (select 1 from pg_constraint where conname = 'fk_evidences_requirement') then
+        alter table app.evidences add constraint fk_evidences_requirement
+            foreign key (requirement_id) references app.requirements (id);
+    end if;
+    if not exists (select 1 from pg_constraint where conname = 'evidences_un_solo_dueno') then
+        alter table app.evidences add constraint evidences_un_solo_dueno
+            check ((progress_update_id is null) <> (requirement_id is null));
+    end if;
+end $$;
+comment on table  app.evidences      is 'Imágenes y videos: evidencias de un avance o adjuntos del pedido';
 comment on column app.evidences.id   is 'Identificador aleatorio: es lo que protege el enlace del archivo';
-comment on column app.evidences.size is 'Tamaño del archivo en bytes';
+comment on column app.evidences.size is 'Tamaño del archivo en bytes (0 si es un enlace)';
+comment on column app.evidences.progress_update_id is 'El avance al que pertenece. Vacío si es un adjunto del pedido';
+comment on column app.evidences.requirement_id     is 'El requerimiento al que se adjuntó directamente (el "antes"). Vacío si es evidencia de un avance';
+comment on column app.evidences.external_url       is 'Dirección de la imagen o video cuando es un enlace y no un archivo subido';
 
 create index if not exists idx_evidences_progress_update on app.evidences (progress_update_id);
+create index if not exists idx_evidences_requirement on app.evidences (requirement_id);
 
 -- -------------------------------------------------------------------------------------
 -- evidence_contents: el archivo de cada evidencia. Comparte id con su fila de evidences

@@ -20,8 +20,10 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * Evidencia de un avance: una imagen o un video.
+ * Una imagen o un video. Pertenece a un avance (la evidencia de lo hecho) o directamente al requerimiento
+ * (lo que adjunta quien lo pide, el "antes"): lleva uno de los dos, nunca ambos.
  * Aquí van solo los datos del archivo; su contenido está en EvidenceContent, para no cargarlo al listar.
+ * Si es un enlace a algo que ya está en internet (externalUrl), no se guarda ningún archivo.
  * El id es aleatorio e imposible de adivinar: es lo que protege el enlace del archivo.
  */
 @Getter
@@ -30,16 +32,28 @@ import java.util.UUID;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "evidences", indexes = @Index(name = "idx_evidences_progress_update", columnList = "progress_update_id"))
+@Table(name = "evidences", indexes = {
+        @Index(name = "idx_evidences_progress_update", columnList = "progress_update_id"),
+        @Index(name = "idx_evidences_requirement", columnList = "requirement_id")})
 public class Evidence {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "progress_update_id", nullable = false)
+    /** El avance al que pertenece. Vacío si es un adjunto del requerimiento. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "progress_update_id")
     private ProgressUpdate progressUpdate;
+
+    /** El requerimiento al que se adjuntó directamente. Vacío si es la evidencia de un avance. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "requirement_id")
+    private Requirement requirement;
+
+    /** Dirección de la imagen o video cuando es un enlace y no un archivo subido. */
+    @Column(name = "external_url", length = 1000)
+    private String externalUrl;
 
     @Column(name = "file_name", nullable = false)
     private String fileName;
@@ -53,6 +67,10 @@ public class Evidence {
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public boolean isExternal() {
+        return externalUrl != null;
+    }
 
     public boolean isVideo() {
         return contentType.startsWith("video/");

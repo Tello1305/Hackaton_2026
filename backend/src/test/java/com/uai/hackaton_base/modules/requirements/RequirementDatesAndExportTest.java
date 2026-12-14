@@ -128,7 +128,17 @@ class RequirementDatesAndExportTest extends RequirementTestSupport {
                 .andReturn().getResponse().getContentAsByteArray();
 
         try (Workbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
-            assertThat(workbook.getNumberOfSheets()).isEqualTo(4);
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(5);
+            // La portada va primero, con las cifras del conjunto
+            Sheet summary = workbook.getSheetAt(0);
+            assertThat(summary.getSheetName()).isEqualTo("Resumen");
+            List<String> labels = new ArrayList<>();
+            summary.forEach(row -> {
+                if (row.getCell(1) != null) {
+                    labels.add(row.getCell(1).getStringCellValue());
+                }
+            });
+            assertThat(labels).contains("Generado por", "Requerimientos", "Avances con evidencia (foto o video)", "Riesgos abiertos");
 
             Sheet requirements = workbook.getSheet("Requerimientos");
             assertThat(rowsOf(requirements)).isEqualTo(2);

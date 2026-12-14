@@ -91,7 +91,10 @@ public class RequirementController {
     @GetMapping("/requirements/{id}")
     public ResponseEntity<ApiResponse<RequirementDetailResponse>> get(
             @PathVariable Long id, @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.get(id, currentUser)));
+        RequirementDetailResponse detail = requirementService.get(id, currentUser);
+        // Si quien lo abre es el cliente, sus avances quedan anotados como vistos (para medir cuánto tarda en enterarse)
+        requirementService.markSeenByClient(id, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok(detail));
     }
 
     /** Cómo va un proyecto (o todos los que la persona ve, sumados): totales por estado, avance y riesgos. */
@@ -115,7 +118,9 @@ public class RequirementController {
             @RequestParam(required = false) Long projectId,
             @PageableDefault(size = 20) Pageable pageable,
             @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.feed(from, to, projectId, pageable, currentUser)));
+        Page<ProgressUpdateResponse> updates = requirementService.feed(from, to, projectId, pageable, currentUser);
+        requirementService.markSeenByClient(updates.getContent().stream().map(ProgressUpdateResponse::id).toList(), currentUser);
+        return ResponseEntity.ok(ApiResponse.ok(updates));
     }
 
     /** Descarga el Excel con los mismos filtros que la lista. */
@@ -149,6 +154,16 @@ public class RequirementController {
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(ApiResponse.ok("Requerimiento registrado", created));
+    }
+
+    /** Adjunta imágenes o videos al pedido (el "antes"). Quien lo registró o el equipo, mientras siga abierto. */
+    @PostMapping(value = "/requirements/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> addAttachments(
+            @PathVariable Long id,
+            @RequestParam(required = false) List<MultipartFile> files,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Adjuntos guardados",
+                requirementService.addAttachments(id, files, currentUser)));
     }
 
     @PutMapping("/requirements/{id}")
@@ -210,9 +225,10 @@ public class RequirementController {
             @RequestParam(required = false) String description,
             @RequestParam(required = false) Integer percent,
             @RequestParam(required = false) List<MultipartFile> files,
+            @RequestParam(required = false) List<String> links,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.ok("Avance registrado",
-                requirementService.addProgress(id, description, percent, files, currentUser)));
+                requirementService.addProgress(id, description, percent, files, links, currentUser)));
     }
 
     /** Borra un avance con sus evidencias. Solo la gerencia; el requerimiento vuelve al porcentaje del avance anterior. */

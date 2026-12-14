@@ -30,6 +30,8 @@ public record RequirementDetailResponse(
         PersonSummary approvedBy,
         /** Conformidades y devoluciones del cliente, de la más reciente a la más antigua. */
         List<ReviewResponse> reviews,
+        /** Imágenes y videos que adjuntó quien lo pidió (el "antes"). */
+        List<EvidenceResponse> attachments,
         List<ProgressUpdateResponse> updates,
         List<RiskResponse> risks
 ) {

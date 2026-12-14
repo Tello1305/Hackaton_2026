@@ -42,11 +42,17 @@ export interface Dashboard {
   averageDaysToApprove: number | null
   /** Porcentaje de respuestas del cliente que fueron devoluciones. null si aún no ha respondido nada. */
   returnRate: number | null
+  /** Minutos promedio desde que el equipo registra un avance hasta que el cliente lo ve. null si aún no vio ninguno. */
+  averageMinutesToClientView: number | null
+  /** Con cuántos avances se calculó ese promedio. */
+  updatesSeenByClient: number
+  /** Porcentaje de avances del periodo que llevan foto o video. null si no hay avances. */
+  evidenceCoverage: number | null
   updatesLast7Days: number
   updatesPrevious7Days: number
   /** Avances por día, del más antiguo al más reciente; el último es hoy. */
   activity: { date: string; updates: number }[]
-  /** Avances de cada persona del equipo en los últimos 30 días. Vacío para los clientes. */
+  /** Trabajo de cada persona del equipo en las últimas cinco semanas, por orden alfabético. Vacío para los clientes. */
   team: { name: string; updates: number; requirements: number }[]
   /** Lo que necesita atención, de más a menos urgente. */
   attention: AttentionItem[]

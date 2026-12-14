@@ -3,9 +3,12 @@ import { API_URL } from '@/config/app'
 /** Dirección del backend sin el "/api" final: http://localhost:8080 */
 const BACKEND_URL = API_URL.replace(/\/api\/?$/, '')
 
-/** Convierte la ruta de un archivo que devuelve el backend ("/api/files/...") en una dirección que el navegador puede abrir. */
+/**
+ * Convierte la ruta de un archivo que devuelve el backend ("/api/files/...") en una dirección que el navegador puede abrir.
+ * Si ya es una dirección completa (una evidencia puesta como enlace), se deja tal cual.
+ */
 export function fileUrl(path: string) {
-  return `${BACKEND_URL}${path}`
+  return /^https?:\/\//i.test(path) ? path : `${BACKEND_URL}${path}`
 }
 
 /** 1536000 -> "1.5 MB" */

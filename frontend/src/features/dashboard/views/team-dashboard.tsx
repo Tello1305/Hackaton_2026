@@ -15,7 +15,7 @@ export function TeamDashboard({ data }: { data: Dashboard }) {
     <div className="grid grid-cols-1 gap-5">
       <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="En progreso" value={String(data.inProgress)} suffix={`${data.averageProgressOfOpen}% de avance promedio`} icon={CircleDot} tone="brand" />
-        <StatCard label="Sin empezar" value={String(data.pending)} icon={CircleDashed} tone="info" />
+        <StatCard label="Pendientes" value={String(data.pending)} suffix="sin avances todavía" icon={CircleDashed} tone="info" />
         <StatCard
           label="Devueltos por el cliente"
           value={String(data.returned)}
@@ -35,7 +35,7 @@ export function TeamDashboard({ data }: { data: Dashboard }) {
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
         <AttentionList
           title="Por atender"
-          description="Primero lo devuelto y los riesgos altos; después lo parado y lo que falta empezar."
+          description="Primero lo devuelto y los riesgos altos; después lo parado y lo pendiente."
           items={toDo}
           emptyText="Nada por atender ahora mismo."
         />

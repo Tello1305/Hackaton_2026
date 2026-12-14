@@ -68,7 +68,7 @@ En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
 | `project_members` | Qué personas pueden ver cada proyecto |
 | `requirements` | Los requerimientos de cada proyecto: prioridad, estado, porcentaje de avance y cierre |
 | `progress_updates` | Los avances de cada requerimiento. Juntos son su historial |
-| `evidences` | Las imágenes y videos de cada avance (nombre, tipo y tamaño) |
+| `evidences` | Las imágenes y videos: evidencias de un avance o adjuntos del pedido (nombre, tipo y tamaño). Si es un enlace, su dirección va en `external_url` |
 | `evidence_contents` | El archivo de cada evidencia. Va aparte para no cargarlo al listar |
 | `risks` | Los riesgos de cada requerimiento |
 | `client_reviews` | Lo que responde el cliente cuando el equipo cierra un requerimiento: conformidad o devolución |
@@ -127,7 +127,7 @@ Detalles que evitan problemas:
 
 | Pedido del reto | Dónde está |
 |---|---|
-| Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento"; dentro de cada uno, el formulario "Registrar avance" |
+| Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento" (el cliente puede adjuntar imágenes o videos de cómo está hoy); dentro de cada uno, el formulario "Registrar avance" (con archivos o con enlaces) |
 | Ver el porcentaje de avance de cada requerimiento | En la lista (barra y número) y en grande dentro de cada requerimiento |
 | Registrar riesgos y cierre | Dentro de cada requerimiento: tarjeta "Riesgos" y botón "Cerrar requerimiento". Después, el cliente da su conformidad o lo devuelve |
 | Consultar y filtrar por fecha | Filtro "Desde / hasta" en **Requerimientos**, y pantalla **Seguimiento** (avances por fecha) |
@@ -151,9 +151,13 @@ lo mismo, porque no deciden lo mismo:
 
 | Rol | Qué ve |
 |---|---|
-| **Gerencia** | Indicadores para decidir: avance promedio, cuántos esperan conformidad, riesgos abiertos y altos, avances de la semana frente a la anterior, **cuánto se tarda del pedido al cierre y del cierre a la conformidad**, qué parte de las entregas devuelve el cliente y cuántos están parados. Además: la lista "Necesita atención", el estado de los requerimientos, la actividad por día y el trabajo de cada persona del equipo |
-| **Equipo técnico** | Lo que hay que hacer ahora: en progreso, sin empezar, devueltos por el cliente y riesgos; la lista "Por atender" (primero lo devuelto y los riesgos altos) y, aparte, lo que ya solo espera al cliente |
+| **Gerencia** | Arriba, lo que responde al problema: **cuánto tarda el cliente en ver un avance desde que se registra** (antes: de 1 a 4 días, por correo) y **qué parte de los avances lleva foto o video**; junto a cuántos esperan conformidad y los riesgos abiertos y altos. Después la lista "Necesita atención", el estado de los requerimientos (dona con el total al centro), la actividad por día (mapa de calor de cinco semanas, con botón para verla en barras) y la carga de trabajo del equipo. Abajo: avance promedio, avances de los últimos 7 días frente a los 7 anteriores, cuántos están parados, **cuánto se tarda del pedido al cierre y del cierre a la conformidad** y qué parte de las entregas devuelve el cliente |
+| **Equipo técnico** | Lo que hay que hacer ahora: en progreso, pendientes, devueltos por el cliente y riesgos; la lista "Por atender" (primero lo devuelto y los riesgos altos) y, aparte, lo que ya solo espera al cliente |
 | **Cliente** | Cómo va lo que pidió: sus requerimientos con su avance, los últimos avances con sus evidencias y, destacado, lo que espera su conformidad |
+
+Cómo se mide "cuánto tarda el cliente en ver un avance": el sistema anota la primera vez que una cuenta de cliente
+abre el requerimiento o el seguimiento después de registrarse el avance (columna `seen_by_client_at`). El promedio
+solo cuenta los avances que el cliente ya vio; los que aún no ha abierto no entran.
 
 El menú también cambia: el cliente solo tiene Inicio, Requerimientos y Asistente; el equipo añade Seguimiento y
 Reportes; la gerencia, además, Usuarios.
@@ -176,8 +180,20 @@ La conformidad la da el **cliente**. La gerencia puede registrarla en su nombre 
 correo). El equipo técnico no: quien hizo el trabajo no lo aprueba. El Excel lleva tres columnas más
 (conformidad, fecha y quién la dio) y el asistente también lo sabe responder.
 
-El Excel trae cuatro hojas: **Requerimientos**, **Avances** (con el enlace a cada evidencia), **Riesgos** y
-**Actividad por día** (cuántos avances hubo cada día, más oscuro cuantos más cambios).
+El Excel trae cinco hojas: **Resumen** (portada con los filtros usados, la fecha en que se generó y las cifras
+principales), **Requerimientos** (con barra de avance), **Avances** (con el enlace a cada evidencia), **Riesgos** y
+**Actividad por día** (cuántos avances hubo cada día, más oscuro cuantos más cambios). Sale con los colores de BOSS,
+encabezados fijos, filtros y listo para imprimir en horizontal con número de página.
+
+Imágenes y videos, en los dos sentidos:
+
+- **El "antes", del cliente.** Al registrar un requerimiento se pueden adjuntar imágenes o videos del problema.
+  Aparecen en la tarjeta "Adjuntos del pedido", y quien lo registró o el equipo pueden añadir más mientras siga
+  abierto. No cuentan como avance: el porcentaje no cambia.
+- **El "después", del equipo.** Cada avance lleva sus evidencias: archivos subidos o **enlaces** a una imagen o
+  video que ya está en internet (útil para pruebas rápidas). Un enlace no guarda ningún archivo en el sistema;
+  si su dirección no es una imagen que el navegador pueda mostrar, queda como "Abrir el enlace".
+  Solo se aceptan direcciones `http://` o `https://`.
 
 Detalles que conviene saber:
 
@@ -204,6 +220,9 @@ Es la respuesta al problema central del reto: el reporte que hoy tarda de 1 a 4 
 - El reporte es para el equipo: resume todos los requerimientos del proyecto, y un cliente solo ve los suyos. Para
   enviárselo al cliente se copia como texto (correo, WhatsApp), se imprime o se guarda como PDF; también se puede
   bajar el Excel de esas fechas.
+- Al imprimir o guardar como PDF no sale la pantalla: sale un **documento formal** en A4 con membrete de BOSS,
+  número de reporte, datos del periodo, secciones numeradas (resumen, cifras, avance por requerimiento, cierres,
+  nuevos y riesgos), miniaturas de las evidencias, espacio para firmas y número de página.
 - Un reporte guardado no cambia aunque el proyecto siga: se arma con el historial, que nunca se modifica.
 
 Las instrucciones de redacción de la IA están en `backend/src/main/resources/prompts/reporte.txt`.

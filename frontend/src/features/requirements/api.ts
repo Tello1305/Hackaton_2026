@@ -22,7 +22,15 @@ export const requirementsApi = {
     form.append('description', input.description)
     form.append('percent', String(input.percent))
     input.files.forEach((file) => form.append('files', file))
+    input.links.forEach((link) => form.append('links', link))
     return api.upload<RequirementDetail>(`/requirements/${id}/progress`, form)
+  },
+
+  /** Imágenes o videos que acompañan al pedido (el "antes"). Los sube quien lo registró o el equipo. */
+  addAttachments: (id: number, files: File[]) => {
+    const form = new FormData()
+    files.forEach((file) => form.append('files', file))
+    return api.upload<RequirementDetail>(`/requirements/${id}/attachments`, form)
   },
 
   addRisk: (id: number, input: RiskInput) => api.post<RequirementDetail>(`/requirements/${id}/risks`, input),
