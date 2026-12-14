@@ -68,7 +68,7 @@ En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
 | `project_members` | Qué personas pueden ver cada proyecto |
 | `requirements` | Los requerimientos de cada proyecto: prioridad, estado, porcentaje de avance y cierre |
 | `progress_updates` | Los avances de cada requerimiento. Juntos son su historial |
-| `evidences` | Las imágenes y videos de cada avance (nombre, tipo y tamaño) |
+| `evidences` | Las imágenes y videos: evidencias de un avance o adjuntos del pedido (nombre, tipo y tamaño). Si es un enlace, su dirección va en `external_url` |
 | `evidence_contents` | El archivo de cada evidencia. Va aparte para no cargarlo al listar |
 | `risks` | Los riesgos de cada requerimiento |
 | `client_reviews` | Lo que responde el cliente cuando el equipo cierra un requerimiento: conformidad o devolución |
@@ -127,7 +127,7 @@ Detalles que evitan problemas:
 
 | Pedido del reto | Dónde está |
 |---|---|
-| Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento"; dentro de cada uno, el formulario "Registrar avance" |
+| Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento" (el cliente puede adjuntar imágenes o videos de cómo está hoy); dentro de cada uno, el formulario "Registrar avance" (con archivos o con enlaces) |
 | Ver el porcentaje de avance de cada requerimiento | En la lista (barra y número) y en grande dentro de cada requerimiento |
 | Registrar riesgos y cierre | Dentro de cada requerimiento: tarjeta "Riesgos" y botón "Cerrar requerimiento". Después, el cliente da su conformidad o lo devuelve |
 | Consultar y filtrar por fecha | Filtro "Desde / hasta" en **Requerimientos**, y pantalla **Seguimiento** (avances por fecha) |
@@ -184,6 +184,16 @@ El Excel trae cinco hojas: **Resumen** (portada con los filtros usados, la fecha
 principales), **Requerimientos** (con barra de avance), **Avances** (con el enlace a cada evidencia), **Riesgos** y
 **Actividad por día** (cuántos avances hubo cada día, más oscuro cuantos más cambios). Sale con los colores de BOSS,
 encabezados fijos, filtros y listo para imprimir en horizontal con número de página.
+
+Imágenes y videos, en los dos sentidos:
+
+- **El "antes", del cliente.** Al registrar un requerimiento se pueden adjuntar imágenes o videos del problema.
+  Aparecen en la tarjeta "Adjuntos del pedido", y quien lo registró o el equipo pueden añadir más mientras siga
+  abierto. No cuentan como avance: el porcentaje no cambia.
+- **El "después", del equipo.** Cada avance lleva sus evidencias: archivos subidos o **enlaces** a una imagen o
+  video que ya está en internet (útil para pruebas rápidas). Un enlace no guarda ningún archivo en el sistema;
+  si su dirección no es una imagen que el navegador pueda mostrar, queda como "Abrir el enlace".
+  Solo se aceptan direcciones `http://` o `https://`.
 
 Detalles que conviene saber:
 

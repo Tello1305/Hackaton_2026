@@ -1,13 +1,13 @@
-import { Paperclip, X } from 'lucide-react'
-import { useRef, useState, type FormEvent } from 'react'
+import { Link2, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/form-field'
-import { Textarea } from '@/components/ui/input'
+import { Input, Textarea } from '@/components/ui/input'
 import { errorMessage } from '@/lib/api-error'
-import { formatFileSize } from '@/lib/files'
 import { useRequirementMutations } from '../hooks'
-import { EVIDENCE_MAX_FILES, EVIDENCE_MAX_MB, EVIDENCE_TYPES } from '../types'
+import { EVIDENCE_MAX_LINKS } from '../types'
+import { FilePicker } from './file-picker'
 
 interface ProgressFormProps {
   requirementId: number
@@ -15,28 +15,38 @@ interface ProgressFormProps {
   currentPercent: number
 }
 
-/** Formulario para registrar un avance: qué se hizo, en qué porcentaje queda y sus evidencias. */
+/** Formulario para registrar un avance: qué se hizo, en qué porcentaje queda y sus evidencias (archivos o enlaces). */
 export function ProgressForm({ requirementId, currentPercent }: ProgressFormProps) {
   const { addProgress } = useRequirementMutations()
   const [description, setDescription] = useState('')
   const [percent, setPercent] = useState(currentPercent)
   const [files, setFiles] = useState<File[]>([])
+  const [links, setLinks] = useState<string[]>([])
+  const [link, setLink] = useState('')
   const [error, setError] = useState<string>()
-  const picker = useRef<HTMLInputElement>(null)
+  const [linkError, setLinkError] = useState<string>()
 
-  const addFiles = (picked: File[]) => {
-    const rejected = picked.find((file) => !EVIDENCE_TYPES.includes(file.type) || file.size > EVIDENCE_MAX_MB * 1024 * 1024)
-    if (rejected) {
-      toast.error(
-        EVIDENCE_TYPES.includes(rejected.type)
-          ? `"${rejected.name}" supera el máximo de ${EVIDENCE_MAX_MB} MB por archivo`
-          : `"${rejected.name}" no es una imagen (PNG, JPG, WEBP, GIF) ni un video (MP4, WEBM, MOV)`,
-      )
+  /** Devuelve la lista con el enlace escrito ya añadido, o undefined si lo escrito no es un enlace. */
+  const withTypedLink = () => {
+    const typed = link.trim()
+    if (typed === '') return links
+    if (!/^https?:\/\/\S+\.\S+/i.test(typed)) {
+      setLinkError('Pega la dirección completa, empezando por http:// o https://')
+      return undefined
     }
-    const accepted = picked.filter((file) => EVIDENCE_TYPES.includes(file.type) && file.size <= EVIDENCE_MAX_MB * 1024 * 1024)
-    const next = [...files, ...accepted]
-    if (next.length > EVIDENCE_MAX_FILES) toast.error(`Puedes adjuntar hasta ${EVIDENCE_MAX_FILES} archivos por avance`)
-    setFiles(next.slice(0, EVIDENCE_MAX_FILES))
+    if (links.length >= EVIDENCE_MAX_LINKS) {
+      setLinkError(`Puedes poner hasta ${EVIDENCE_MAX_LINKS} enlaces por avance`)
+      return undefined
+    }
+    setLinkError(undefined)
+    return links.includes(typed) ? links : [...links, typed]
+  }
+
+  const addLink = () => {
+    const next = withTypedLink()
+    if (!next) return
+    setLinks(next)
+    setLink('')
   }
 
   const submit = async (event: FormEvent) => {
@@ -45,12 +55,17 @@ export function ProgressForm({ requirementId, currentPercent }: ProgressFormProp
       setError('Describe el avance')
       return
     }
+    // Un enlace escrito pero sin añadir también se envía: no se pierde por olvidar el botón
+    const allLinks = withTypedLink()
+    if (!allLinks) return
     setError(undefined)
     try {
-      await addProgress.mutateAsync({ id: requirementId, input: { description: description.trim(), percent, files } })
+      await addProgress.mutateAsync({ id: requirementId, input: { description: description.trim(), percent, files, links: allLinks } })
       toast.success('Avance registrado')
       setDescription('')
       setFiles([])
+      setLinks([])
+      setLink('')
     } catch (caught) {
       toast.error(errorMessage(caught))
     }
@@ -87,14 +102,39 @@ export function ProgressForm({ requirementId, currentPercent }: ProgressFormProp
         />
       </div>
 
-      {files.length > 0 && (
+      <FilePicker files={files} onChange={setFiles} />
+
+      {/* El botón va fuera del campo (que admite un solo control) y baja lo que mide la etiqueta para quedar a su altura */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+        <FormField label="Evidencia por enlace" error={linkError} hint="Si la imagen o el video ya está en internet, pega su dirección en vez de subir el archivo.">
+          <Input
+            type="url"
+            inputMode="url"
+            autoComplete="off"
+            placeholder="https://…"
+            value={link}
+            onChange={(event) => setLink(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                addLink()
+              }
+            }}
+          />
+        </FormField>
+        <Button variant="secondary" onClick={addLink} disabled={link.trim() === ''} className="mt-[26px]">
+          <Link2 />
+          Añadir enlace
+        </Button>
+      </div>
+      {links.length > 0 && (
         <ul className="space-y-1.5">
-          {files.map((file, index) => (
-            <li key={`${file.name}-${index}`} className="flex items-center justify-between gap-3 rounded-control bg-surface py-1.5 pr-1.5 pl-3 text-sm">
-              <span className="min-w-0 truncate">
-                {file.name} <span className="text-muted">· {formatFileSize(file.size)}</span>
+          {links.map((added) => (
+            <li key={added} className="flex items-center justify-between gap-3 rounded-control bg-surface py-1.5 pr-1.5 pl-3 text-sm ring-1 ring-line">
+              <span className="min-w-0 truncate" title={added}>
+                {added}
               </span>
-              <Button variant="ghost" size="icon-sm" aria-label={`Quitar ${file.name}`} onClick={() => setFiles(files.filter((_, position) => position !== index))}>
+              <Button variant="ghost" size="icon-sm" aria-label={`Quitar el enlace ${added}`} onClick={() => setLinks(links.filter((other) => other !== added))}>
                 <X />
               </Button>
             </li>
@@ -102,28 +142,7 @@ export function ProgressForm({ requirementId, currentPercent }: ProgressFormProp
         </ul>
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <input
-            ref={picker}
-            type="file"
-            multiple
-            accept={EVIDENCE_TYPES.join(',')}
-            className="sr-only"
-            aria-label="Elegir imágenes o videos"
-            onChange={(event) => {
-              addFiles(Array.from(event.target.files ?? []))
-              event.target.value = ''
-            }}
-          />
-          <Button variant="secondary" size="sm" disabled={files.length >= EVIDENCE_MAX_FILES} onClick={() => picker.current?.click()}>
-            <Paperclip />
-            Adjuntar imágenes o videos
-          </Button>
-          <span className="text-xs text-muted">
-            Hasta {EVIDENCE_MAX_FILES} archivos de {EVIDENCE_MAX_MB} MB
-          </span>
-        </div>
+      <div className="flex justify-end">
         <Button type="submit" loading={addProgress.isPending}>
           Registrar avance
         </Button>

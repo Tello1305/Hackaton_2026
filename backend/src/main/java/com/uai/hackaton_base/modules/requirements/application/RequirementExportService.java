@@ -501,7 +501,7 @@ public class RequirementExportService {
     }
 
     private static String linkOf(Evidence evidence, String filesBaseUrl) {
-        return filesBaseUrl + "/api/files/" + evidence.getId();
+        return evidence.isExternal() ? evidence.getExternalUrl() : filesBaseUrl + "/api/files/" + evidence.getId();
     }
 
     /** Estilos del libro, con los colores de BOSS. Se crean una sola vez y se reutilizan en todas las celdas. */

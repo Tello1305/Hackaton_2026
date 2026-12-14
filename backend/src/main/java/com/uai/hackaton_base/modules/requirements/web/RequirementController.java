@@ -156,6 +156,16 @@ public class RequirementController {
         return ResponseEntity.created(location).body(ApiResponse.ok("Requerimiento registrado", created));
     }
 
+    /** Adjunta imágenes o videos al pedido (el "antes"). Quien lo registró o el equipo, mientras siga abierto. */
+    @PostMapping(value = "/requirements/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> addAttachments(
+            @PathVariable Long id,
+            @RequestParam(required = false) List<MultipartFile> files,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Adjuntos guardados",
+                requirementService.addAttachments(id, files, currentUser)));
+    }
+
     @PutMapping("/requirements/{id}")
     public ResponseEntity<ApiResponse<RequirementDetailResponse>> update(
             @PathVariable Long id,
@@ -215,9 +225,10 @@ public class RequirementController {
             @RequestParam(required = false) String description,
             @RequestParam(required = false) Integer percent,
             @RequestParam(required = false) List<MultipartFile> files,
+            @RequestParam(required = false) List<String> links,
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.ok("Avance registrado",
-                requirementService.addProgress(id, description, percent, files, currentUser)));
+                requirementService.addProgress(id, description, percent, files, links, currentUser)));
     }
 
     /** Borra un avance con sus evidencias. Solo la gerencia; el requerimiento vuelve al porcentaje del avance anterior. */

@@ -25,13 +25,17 @@ export interface Person {
   name: string
 }
 
-/** Imagen o video adjunto a un avance. "url" es la ruta del archivo en el backend. */
+/**
+ * Imagen o video adjunto a un avance o a un requerimiento. "url" es la ruta del archivo en el backend;
+ * si "external" es true, es un enlace a otro sitio y no un archivo subido.
+ */
 export interface Evidence {
   id: string
   fileName: string
   contentType: string
   size: number
   video: boolean
+  external: boolean
   url: string
 }
 
@@ -99,6 +103,8 @@ export interface RequirementDetail extends Omit<Requirement, 'openRisks'> {
   approvedBy: Person | null
   /** Conformidades y devoluciones del cliente, de la más reciente a la más antigua. */
   reviews: ClientReview[]
+  /** Imágenes y videos que adjuntó quien lo pidió (el "antes"). */
+  attachments: Evidence[]
   updates: ProgressUpdate[]
   risks: Risk[]
 }
@@ -115,6 +121,8 @@ export interface ProgressInput {
   description: string
   percent: number
   files: File[]
+  /** Enlaces a imágenes o videos que ya están en internet. */
+  links: string[]
 }
 
 export interface RiskInput {
@@ -151,3 +159,4 @@ export interface FeedFilters extends PageParams {
 export const EVIDENCE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'video/mp4', 'video/webm', 'video/quicktime']
 export const EVIDENCE_MAX_FILES = 6
 export const EVIDENCE_MAX_MB = 25
+export const EVIDENCE_MAX_LINKS = 6

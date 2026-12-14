@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
@@ -13,6 +13,7 @@ import { useProjects } from '@/features/projects/hooks'
 import { applyFieldErrors, errorMessage } from '@/lib/api-error'
 import { useRequirementMutations } from '../hooks'
 import { PRIORITIES, PRIORITY_LABELS, type RequirementDetail } from '../types'
+import { FilePicker } from './file-picker'
 
 const schema = z.object({
   projectId: z.string().min(1, 'Elige un proyecto'),
@@ -36,7 +37,13 @@ interface RequirementFormDialogProps {
 }
 
 export function RequirementFormDialog({ open, onOpenChange, requirement, defaultProjectId, onCreated }: RequirementFormDialogProps) {
-  const { create, update } = useRequirementMutations()
+  const { create, update, addAttachments } = useRequirementMutations()
+  const [files, setFiles] = useState<File[]>([])
+  // Al cerrar se olvidan los archivos elegidos: la próxima vez el formulario empieza vacío
+  const changeOpen = (next: boolean) => {
+    if (!next) setFiles([])
+    onOpenChange(next)
+  }
   const projects = useProjects()
   const isEditing = requirement !== undefined
   // Solo se registran requerimientos en proyectos activos
@@ -67,10 +74,20 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, default
         toast.success('Requerimiento actualizado')
       } else {
         const created = await create.mutateAsync(input)
-        toast.success(`Requerimiento ${created.code} registrado`)
+        // Los adjuntos se suben después: si fallan, el requerimiento ya quedó registrado y se pueden añadir desde su pantalla
+        if (files.length > 0) {
+          try {
+            await addAttachments.mutateAsync({ id: created.id, files })
+            toast.success(`Requerimiento ${created.code} registrado con ${files.length} ${files.length === 1 ? 'adjunto' : 'adjuntos'}`)
+          } catch (error) {
+            toast.error(`${created.code} quedó registrado, pero los adjuntos no se subieron: ${errorMessage(error)}`)
+          }
+        } else {
+          toast.success(`Requerimiento ${created.code} registrado`)
+        }
         onCreated?.(created)
       }
-      onOpenChange(false)
+      changeOpen(false)
     } catch (error) {
       if (!applyFieldErrors(error, setError)) toast.error(errorMessage(error))
     }
@@ -79,12 +96,12 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, default
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={changeOpen}
       title={isEditing ? 'Editar requerimiento' : 'Nuevo requerimiento'}
       description={isEditing ? undefined : 'Describe lo que necesitas. El equipo registrará aquí cada avance.'}
       footer={
         <>
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
+          <Button variant="secondary" onClick={() => changeOpen(false)}>
             Cancelar
           </Button>
           <Button type="submit" form="requirement-form" loading={isSubmitting}>
@@ -129,6 +146,13 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, default
             </FormField>
           )}
         />
+        {!isEditing && (
+          <div>
+            <p className="text-sm font-medium">Imágenes o videos del problema</p>
+            <p className="mt-0.5 mb-2 text-xs text-muted">Opcional. Muestra cómo está hoy, para que el equipo vea lo mismo que tú.</p>
+            <FilePicker files={files} onChange={setFiles} />
+          </div>
+        )}
       </form>
     </Dialog>
   )

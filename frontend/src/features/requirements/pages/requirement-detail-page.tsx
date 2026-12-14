@@ -17,6 +17,7 @@ import { PriorityBadge, StatusBadge } from '../components/badges'
 import { CloseDialog } from '../components/close-dialog'
 import { ConformityHistory, ConformityRequest } from '../components/conformity'
 import { ProgressForm } from '../components/progress-form'
+import { RequestAttachments } from '../components/request-attachments'
 import { RequirementFormDialog } from '../components/requirement-form-dialog'
 import { ReviewDialog } from '../components/review-dialog'
 import { RiskPanel } from '../components/risk-panel'
@@ -165,6 +166,8 @@ export function RequirementDetailPage() {
             <Progress value={data.progress} label={`Avance de ${data.code}`} className="mt-4 h-3" />
             {data.description && <p className="mt-5 max-w-prose whitespace-pre-line">{data.description}</p>}
           </Card>
+
+          {(data.attachments.length > 0 || canEdit) && <RequestAttachments requirementId={data.id} attachments={data.attachments} canAdd={canEdit} />}
 
           <Card>
             <CardHeader title="Avances" description="Del más reciente al más antiguo." />

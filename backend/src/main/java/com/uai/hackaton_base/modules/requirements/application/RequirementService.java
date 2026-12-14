@@ -10,6 +10,7 @@ import com.uai.hackaton_base.modules.requirements.application.dto.ReviewResponse
 import com.uai.hackaton_base.modules.requirements.domain.ClientReview;
 import com.uai.hackaton_base.modules.requirements.domain.ReviewDecision;
 import com.uai.hackaton_base.modules.requirements.infrastructure.ClientReviewRepository;
+import com.uai.hackaton_base.modules.requirements.application.dto.EvidenceResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
 import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
@@ -50,6 +51,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -80,6 +83,7 @@ public class RequirementService {
             "video/mp4", "video/webm", "video/quicktime");
 
     private static final int MAX_FILES_PER_UPDATE = 6;
+    private static final int MAX_LINK_LENGTH = 1000;
 
     /** Columnas por las que se puede ordenar la lista. Cualquier otra se ignora. */
     private static final Set<String> SORTABLE = Set.of("id", "title", "status", "progress", "createdAt", "updatedAt");
@@ -168,6 +172,7 @@ public class RequirementService {
     @Transactional(readOnly = true)
     public EvidenceFile loadEvidence(UUID evidenceId) {
         Evidence evidence = evidenceRepository.findById(evidenceId)
+                .filter(found -> !found.isExternal())
                 .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado"));
         EvidenceContent content = evidenceContentRepository.findById(evidenceId)
                 .orElseThrow(() -> new ResourceNotFoundException("Archivo no encontrado"));
@@ -274,16 +279,53 @@ public class RequirementService {
                 .toList();
         evidenceContentRepository.deleteAllById(evidenceIds);
         progressUpdateRepository.deleteAll(updates);
+        List<Evidence> attachments = evidenceRepository.findByRequirementIdOrderByCreatedAtAscFileNameAsc(id);
+        evidenceContentRepository.deleteAllById(attachments.stream().map(Evidence::getId).toList());
+        evidenceRepository.deleteAll(attachments);
         riskRepository.deleteAll(riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id));
         reviewRepository.deleteAll(reviewRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id));
         requirementRepository.delete(requirement);
+    }
+
+    /**
+     * Adjunta imágenes o videos al requerimiento mismo: lo que muestra quien lo pide (el "antes").
+     * Puede hacerlo quien lo registró o el equipo, mientras siga abierto. No cuenta como avance.
+     */
+    @Transactional
+    public RequirementDetailResponse addAttachments(Long id, List<MultipartFile> files, User currentUser) {
+        List<MultipartFile> attachments = files == null ? List.of()
+                : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
+        if (attachments.isEmpty()) {
+            throw new BadRequestException("Elige al menos una imagen o un video");
+        }
+        validateEvidences(attachments);
+
+        Requirement requirement = findOpen(id, currentUser);
+        boolean isOwner = requirement.getCreatedBy().getId().equals(currentUser.getId());
+        if (!RequirementAccess.isTeam(currentUser) && !isOwner) {
+            throw new AccessDeniedException("Solo puede adjuntar quien lo registró o el equipo");
+        }
+
+        Instant uploadedAt = now();
+        for (MultipartFile file : attachments) {
+            Evidence saved = evidenceRepository.saveAndFlush(Evidence.builder()
+                    .requirement(requirement)
+                    .fileName(safeFileName(file.getOriginalFilename()))
+                    .contentType(file.getContentType())
+                    .size(file.getSize())
+                    .createdAt(uploadedAt)
+                    .build());
+            evidenceContentRepository.save(new EvidenceContent(saved.getId(), bytesOf(file)));
+        }
+        requirement.setUpdatedAt(now());
+        return savedDetailOf(requirement);
     }
 
     // ---------------------------------------------------------------- Avances
 
     @Transactional
     public RequirementDetailResponse addProgress(Long id, String description, Integer percent,
-                                                 List<MultipartFile> files, User currentUser) {
+                                                 List<MultipartFile> files, List<String> links, User currentUser) {
         String text = clean(description);
         if (text == null) {
             throw new BadRequestException("Describe el avance");
@@ -297,6 +339,7 @@ public class RequirementService {
         List<MultipartFile> attachments = files == null ? List.of()
                 : files.stream().filter(file -> file != null && !file.isEmpty()).toList();
         validateEvidences(attachments);
+        List<String> evidenceLinks = validLinks(links);
 
         Requirement requirement = findOpen(id, currentUser);
 
@@ -313,6 +356,17 @@ public class RequirementService {
                     .fileName(safeFileName(file.getOriginalFilename()))
                     .contentType(file.getContentType())
                     .size(file.getSize())
+                    .createdAt(uploadedAt)
+                    .build());
+        }
+        // Los enlaces van después de los archivos: así el contenido de cada archivo coincide con su posición
+        for (String link : evidenceLinks) {
+            update.getEvidences().add(Evidence.builder()
+                    .progressUpdate(update)
+                    .externalUrl(link)
+                    .fileName(nameOfLink(link))
+                    .contentType(typeOfLink(link))
+                    .size(0)
                     .createdAt(uploadedAt)
                     .build());
         }
@@ -485,10 +539,62 @@ public class RequirementService {
                 PersonSummary.from(requirement.getApprovedBy()),
                 reviewRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
                         .map(ReviewResponse::from).toList(),
+                evidenceRepository.findByRequirementIdOrderByCreatedAtAscFileNameAsc(id).stream()
+                        .map(EvidenceResponse::from).toList(),
                 progressUpdateRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
                         .map(ProgressUpdateResponse::from).toList(),
                 riskRepository.findByRequirementIdOrderByCreatedAtDescIdDesc(id).stream()
                         .map(RiskResponse::from).toList());
+    }
+
+    /** Deja solo los enlaces escritos y comprueba que sean direcciones http o https. */
+    private static List<String> validLinks(List<String> links) {
+        List<String> cleaned = links == null ? List.of()
+                : links.stream().filter(link -> link != null && !link.isBlank()).map(String::trim).toList();
+        if (cleaned.size() > MAX_FILES_PER_UPDATE) {
+            throw new BadRequestException("Puedes poner hasta " + MAX_FILES_PER_UPDATE + " enlaces por avance");
+        }
+        for (String link : cleaned) {
+            if (link.length() > MAX_LINK_LENGTH) {
+                throw new BadRequestException("El enlace es demasiado largo (máximo " + MAX_LINK_LENGTH + " caracteres)");
+            }
+            if (!isWebAddress(link)) {
+                throw new BadRequestException("\"" + link + "\" no es un enlace válido. Debe empezar por http:// o https://");
+            }
+        }
+        return cleaned;
+    }
+
+    private static boolean isWebAddress(String link) {
+        try {
+            URI uri = new URI(link);
+            String scheme = uri.getScheme();
+            return uri.getHost() != null && scheme != null
+                    && (scheme.equalsIgnoreCase("http") || scheme.equalsIgnoreCase("https"));
+        } catch (URISyntaxException ex) {
+            return false;
+        }
+    }
+
+    /** "https://sitio.com/capturas/despues.png?v=2" -> "despues.png". Si la dirección no trae nombre, el del sitio. */
+    private static String nameOfLink(String link) {
+        URI uri = URI.create(link);
+        String path = uri.getPath() == null ? "" : uri.getPath();
+        String last = path.substring(path.lastIndexOf('/') + 1);
+        String name = last.isBlank() ? uri.getHost() : last;
+        return name.length() > 255 ? name.substring(0, 255) : name;
+    }
+
+    /** Por la extensión se sabe si es un video; todo lo demás se trata como imagen. */
+    private static String typeOfLink(String link) {
+        String name = nameOfLink(link).toLowerCase();
+        if (name.endsWith(".mp4")) return "video/mp4";
+        if (name.endsWith(".webm")) return "video/webm";
+        if (name.endsWith(".mov")) return "video/quicktime";
+        if (name.endsWith(".png")) return "image/png";
+        if (name.endsWith(".gif")) return "image/gif";
+        if (name.endsWith(".webp")) return "image/webp";
+        return "image/jpeg";
     }
 
     private void validateEvidences(List<MultipartFile> files) {

@@ -62,7 +62,8 @@ pedir algo de otro proyecto devuelve 403.
 | POST   | `/api/requirements` | Registrar `{projectId, title, description, priority}`; `priority` es `HIGH`, `MEDIUM` o `LOW` |
 | DELETE | `/api/requirements/{id}` | Eliminar con sus avances, evidencias y riesgos (ADMIN) |
 | PUT    | `/api/requirements/{id}` | Editar (el equipo o quien lo registró; no si está cerrado) |
-| POST   | `/api/requirements/{id}/progress` | Registrar un avance. Formulario multipart: `description`, `percent` (0 a 100) y `files` (imágenes o videos) (ADMIN y SUPERVISOR) |
+| POST   | `/api/requirements/{id}/attachments` | Adjuntar al pedido imágenes o videos de cómo está hoy. Formulario multipart: `files`. Quien lo registró o el equipo, mientras siga abierto |
+| POST   | `/api/requirements/{id}/progress` | Registrar un avance. Formulario multipart: `description`, `percent` (0 a 100), `files` (imágenes o videos) y `links` (direcciones http o https de evidencias que ya están en internet) (ADMIN y SUPERVISOR) |
 | POST   | `/api/requirements/{id}/risks` | Registrar un riesgo `{description, level, mitigation?}` (ADMIN y SUPERVISOR) |
 | PUT    | `/api/risks/{id}/mitigate` | Marcar un riesgo como mitigado `{mitigation?}` (ADMIN y SUPERVISOR) |
 | DELETE | `/api/progress/{id}` | Eliminar un avance con sus evidencias; el requerimiento vuelve al porcentaje del avance anterior. No si está cerrado (ADMIN) |
