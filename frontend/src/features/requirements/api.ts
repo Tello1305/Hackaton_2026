@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { ProjectOverview } from '@/features/projects/types'
 import type { Page } from '@/types/api'
 import type { FeedFilters, ProgressInput, ProgressUpdate, Requirement, RequirementDetail, RequirementFilters, RequirementInput, Risk, RiskInput } from './types'
 
@@ -23,6 +24,13 @@ export const requirementsApi = {
 
   addRisk: (id: number, input: RiskInput) => api.post<RequirementDetail>(`/requirements/${id}/risks`, input),
   mitigateRisk: (riskId: number, mitigation: string) => api.put<Risk>(`/risks/${riskId}/mitigate`, { mitigation }),
+
+  /** Borran un avance (con sus evidencias) o un riesgo registrados por error. Solo la gerencia. */
+  removeProgress: (updateId: number) => api.delete<RequirementDetail>(`/progress/${updateId}`),
+  removeRisk: (riskId: number) => api.delete<RequirementDetail>(`/risks/${riskId}`),
+
+  /** Cifras de conjunto: totales por estado, avance promedio y riesgos abiertos. */
+  overview: (projectId?: number) => api.get<ProjectOverview>('/requirements/overview', { projectId }),
 
   /** Avances de todos los requerimientos entre dos fechas. */
   feed: (filters: FeedFilters) => api.get<Page<ProgressUpdate>>('/progress', filters),

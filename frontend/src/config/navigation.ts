@@ -1,5 +1,6 @@
 import { Activity, ClipboardList, FileText, FolderKanban, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/features/auth/types'
+import { MULTI_PROJECT } from './app'
 
 export interface NavItem {
   label: string
@@ -15,7 +16,8 @@ export interface NavItem {
  * Para agregar una pantalla al menú, añade una línea aquí (y su ruta en app/router.tsx).
  */
 export const NAVIGATION: NavItem[] = [
-  { label: 'Proyectos', to: '/proyectos', icon: FolderKanban },
+  // La pantalla Proyectos solo se muestra si el sistema se usa con varios proyectos (config/app.ts)
+  ...(MULTI_PROJECT ? [{ label: 'Proyectos', to: '/proyectos', icon: FolderKanban }] : []),
   { label: 'Requerimientos', to: '/requerimientos', icon: ClipboardList },
   { label: 'Seguimiento', to: '/seguimiento', icon: Activity },
   { label: 'Reportes', to: '/reportes', icon: FileText },

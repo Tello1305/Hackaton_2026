@@ -1,5 +1,8 @@
+import { Trash2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { Avatar } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
+import { MULTI_PROJECT } from '@/config/app'
 import { formatDateTime } from '@/lib/format'
 import type { ProgressUpdate } from '../types'
 import { EvidenceGallery } from './evidence-gallery'
@@ -9,10 +12,12 @@ interface UpdateTimelineProps {
   updates: ProgressUpdate[]
   /** true en el seguimiento general: cada avance muestra a qué requerimiento pertenece. */
   showRequirement?: boolean
+  /** Si se pasa, cada avance muestra "Eliminar" y avisa aquí cuál se eligió (solo la gerencia). */
+  onDelete?: (update: ProgressUpdate) => void
 }
 
 /** Historial de avances, uno debajo de otro, cada uno con su porcentaje y sus evidencias. */
-export function UpdateTimeline({ updates, showRequirement }: UpdateTimelineProps) {
+export function UpdateTimeline({ updates, showRequirement, onDelete }: UpdateTimelineProps) {
   return (
     <ol className="space-y-6">
       {updates.map((update, index) => {
@@ -37,11 +42,17 @@ export function UpdateTimeline({ updates, showRequirement }: UpdateTimelineProps
               {showRequirement && (
                 <Link to={`/requerimientos/${update.requirementId}`} className="mt-0.5 inline-block text-sm text-brand-strong underline-offset-4 hover:underline">
                   <span className="tabular font-medium">{update.requirementCode}</span> {update.requirementTitle}
-                  {update.projectName && <span className="text-muted"> ({update.projectName})</span>}
+                  {MULTI_PROJECT && update.projectName && <span className="text-muted"> ({update.projectName})</span>}
                 </Link>
               )}
               <p className="mt-1.5 max-w-prose whitespace-pre-line">{update.description}</p>
               <EvidenceGallery evidences={update.evidences} />
+              {onDelete && (
+                <Button variant="link" size="sm" className="mt-2 text-danger" onClick={() => onDelete(update)}>
+                  <Trash2 />
+                  Eliminar avance
+                </Button>
+              )}
             </div>
           </li>
         )

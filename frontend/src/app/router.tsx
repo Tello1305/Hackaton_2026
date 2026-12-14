@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { AppLayout } from '@/components/layout/app-layout'
+import { MULTI_PROJECT } from '@/config/app'
 import { AssistantPage } from '@/features/assistant/pages/assistant-page'
 import { GuestRoute, ProtectedRoute } from '@/features/auth/components/protected-route'
 import { LoginPage } from '@/features/auth/pages/login-page'
@@ -46,9 +47,9 @@ export const router = createBrowserRouter([
           {
             element: <AppLayout />,
             children: [
-              // La pantalla de inicio es la de proyectos: cada uno con cómo va
-              { path: '/', element: <Navigate to="/proyectos" replace /> },
-              { path: '/proyectos', element: <ProjectsPage /> },
+              // Inicio: la lista de requerimientos. Con varios proyectos (config/app.ts), la pantalla de proyectos.
+              { path: '/', element: <Navigate to={MULTI_PROJECT ? '/proyectos' : '/requerimientos'} replace /> },
+              { path: '/proyectos', element: MULTI_PROJECT ? <ProjectsPage /> : <Navigate to="/requerimientos" replace /> },
               { path: '/requerimientos', element: <RequirementsPage /> },
               { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
               { path: '/seguimiento', element: <TrackingPage /> },

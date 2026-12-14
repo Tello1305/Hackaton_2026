@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { MULTI_PROJECT } from '@/config/app'
 import { useProjects } from '@/features/projects/hooks'
 import { applyFieldErrors, errorMessage } from '@/lib/api-error'
 import { useRequirementMutations } from '../hooks'
@@ -49,7 +50,8 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, default
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
-  const onlyProjectId = activeProjects.length === 1 ? activeProjects[0].id : undefined
+  // Con un solo proyecto no se pregunta: va al único que hay (o al primero, si el modo de varios proyectos está oculto)
+  const onlyProjectId = activeProjects.length === 1 || (!MULTI_PROJECT && activeProjects.length > 0) ? activeProjects[0].id : undefined
   useEffect(() => {
     if (open) {
       const projectId = requirement?.project?.id ?? defaultProjectId ?? onlyProjectId
@@ -92,7 +94,7 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, default
       }
     >
       <form id="requirement-form" onSubmit={onSubmit} noValidate className="space-y-4 pb-2">
-        {isEditing ? (
+        {!MULTI_PROJECT ? null : isEditing ? (
           <p className="text-sm text-muted">
             Proyecto: <span className="font-medium text-ink">{requirement.project?.name ?? 'Sin proyecto'}</span>
           </p>

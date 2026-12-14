@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, ShieldCheck } from 'lucide-react'
+import { Plus, ShieldCheck, Trash2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Textarea } from '@/components/ui/input'
@@ -30,11 +31,14 @@ interface RiskPanelProps {
   risks: Risk[]
   /** true si la persona puede registrar y mitigar riesgos (equipo, y el requerimiento sigue abierto). */
   canManage: boolean
+  /** true si la persona puede borrar un riesgo registrado por error (gerencia, y el requerimiento sigue abierto). */
+  canDelete?: boolean
 }
 
-/** Riesgos de un requerimiento. Nunca se borran: al resolverse quedan como mitigados. */
-export function RiskPanel({ requirementId, risks, canManage }: RiskPanelProps) {
-  const { addRisk, mitigateRisk } = useRequirementMutations()
+/** Riesgos de un requerimiento. Al resolverse quedan como mitigados; solo la gerencia puede borrar uno registrado por error. */
+export function RiskPanel({ requirementId, risks, canManage, canDelete }: RiskPanelProps) {
+  const { addRisk, mitigateRisk, removeRisk } = useRequirementMutations()
+  const [deleting, setDeleting] = useState<Risk | null>(null)
   const [adding, setAdding] = useState(false)
   const [mitigating, setMitigating] = useState<Risk | null>(null)
   const [mitigation, setMitigation] = useState('')
@@ -68,6 +72,17 @@ export function RiskPanel({ requirementId, risks, canManage }: RiskPanelProps) {
       await mitigateRisk.mutateAsync({ riskId: mitigating.id, mitigation })
       toast.success('Riesgo mitigado')
       setMitigating(null)
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleting) return
+    try {
+      await removeRisk.mutateAsync(deleting.id)
+      toast.success('Riesgo eliminado')
+      setDeleting(null)
     } catch (error) {
       toast.error(errorMessage(error))
     }
@@ -110,19 +125,28 @@ export function RiskPanel({ requirementId, risks, canManage }: RiskPanelProps) {
                 {risk.createdBy.name}, {formatDate(risk.createdAt)}
                 {risk.mitigatedAt && ` · mitigado el ${formatDate(risk.mitigatedAt)}`}
               </p>
-              {canManage && risk.status === 'OPEN' && (
-                <Button
-                  variant="link"
-                  size="sm"
-                  className="mt-1.5"
-                  onClick={() => {
-                    setMitigation(risk.mitigation ?? '')
-                    setMitigating(risk)
-                  }}
-                >
-                  <ShieldCheck />
-                  Marcar como mitigado
-                </Button>
+              {((canManage && risk.status === 'OPEN') || canDelete) && (
+                <div className="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
+                  {canManage && risk.status === 'OPEN' && (
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={() => {
+                        setMitigation(risk.mitigation ?? '')
+                        setMitigating(risk)
+                      }}
+                    >
+                      <ShieldCheck />
+                      Marcar como mitigado
+                    </Button>
+                  )}
+                  {canDelete && (
+                    <Button variant="link" size="sm" className="text-danger" onClick={() => setDeleting(risk)}>
+                      <Trash2 />
+                      Eliminar riesgo
+                    </Button>
+                  )}
+                </div>
               )}
             </li>
           ))}
@@ -187,6 +211,17 @@ export function RiskPanel({ requirementId, risks, canManage }: RiskPanelProps) {
           </FormField>
         </div>
       </Dialog>
+
+      <ConfirmDialog
+        open={deleting !== null}
+        onOpenChange={(open) => !open && setDeleting(null)}
+        title="Eliminar riesgo"
+        description={`Se borrará el riesgo "${deleting?.description ?? ''}". Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar riesgo"
+        destructive
+        loading={removeRisk.isPending}
+        onConfirm={confirmDelete}
+      />
     </Card>
   )
 }

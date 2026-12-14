@@ -1,3 +1,4 @@
+import { MULTI_PROJECT } from '@/config/app'
 import { PRIORITY_LABELS, RISK_LEVEL_LABELS } from '@/features/requirements/types'
 import { fileUrl } from '@/lib/files'
 import { formatDateTime } from '@/lib/format'
@@ -20,7 +21,7 @@ export function count(amount: number, singular: string, plural: string) {
 
 /** El reporte completo en texto plano, listo para pegar en un correo o en WhatsApp. */
 export function reportToText(report: ReportDetail) {
-  const title = report.project ? `${report.project.name}: ${report.name}` : report.name
+  const title = MULTI_PROJECT && report.project ? `${report.project.name}: ${report.name}` : report.name
   const lines: string[] = [title, formatPeriod(report.periodStart, report.periodEnd), '', report.summary]
 
   if (report.progress.length > 0) {

@@ -1,15 +1,25 @@
+import logoBlue from '@/assets/brand/boss-logo-blue.png'
+import logoWhite from '@/assets/brand/boss-logo-white.png'
+import markBlue from '@/assets/brand/boss-mark-blue.png'
+import markWhite from '@/assets/brand/boss-mark-white.png'
 import { APP_NAME } from '@/config/app'
 import { cn } from '@/lib/utils'
 
-/** Logotipo: el símbolo y, si cabe, el nombre del sistema (se cambia en config/app.ts). */
-export function Logo({ compact, onDark, className }: { compact?: boolean; onDark?: boolean; className?: string }) {
-  return (
-    <span className={cn('inline-flex items-center gap-2.5', className)}>
-      <svg viewBox="0 0 32 32" className="size-8 shrink-0" aria-hidden>
-        <circle cx="16" cy="16" r="11" fill="none" stroke="var(--color-brand)" strokeWidth="6" strokeDasharray="8.6 3.4" />
-      </svg>
-      {!compact && <span className={cn('font-display text-xl font-semibold tracking-tight', onDark ? 'text-white' : 'text-ink')}>{APP_NAME}</span>}
-      {compact && <span className="sr-only">{APP_NAME}</span>}
-    </span>
-  )
+interface LogoProps {
+  /** Solo el símbolo (la nube), sin el nombre. Para el menú reducido. */
+  compact?: boolean
+  /** Versión blanca, para fondos azules u oscuros. */
+  onDark?: boolean
+  /** Tamaño grande, para la pantalla de inicio de sesión. */
+  large?: boolean
+  className?: string
+}
+
+/**
+ * Logotipo de BOSS. Las imágenes están en src/assets/brand:
+ * una versión blanca para fondos oscuros y una azul para fondos claros.
+ */
+export function Logo({ compact, onDark, large, className }: LogoProps) {
+  const source = compact ? (onDark ? markWhite : markBlue) : onDark ? logoWhite : logoBlue
+  return <img src={source} alt={APP_NAME} className={cn('block w-auto shrink-0', large ? 'h-20' : compact ? 'h-7' : 'h-10', className)} />
 }

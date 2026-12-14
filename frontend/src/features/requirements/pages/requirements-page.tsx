@@ -12,6 +12,7 @@ import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
+import { MULTI_PROJECT } from '@/config/app'
 import { ALL_PROJECTS, ProjectFilter, projectIdOf } from '@/features/projects/components/project-select'
 import { useProjects } from '@/features/projects/hooks'
 import { errorMessage } from '@/lib/api-error'
@@ -19,6 +20,7 @@ import { formatRelative } from '@/lib/format'
 import { PriorityBadge, StatusBadge } from '../components/badges'
 import { DateRangeFilter } from '../components/date-range-filter'
 import { ExportButton } from '../components/export-button'
+import { OverviewStrip } from '../components/overview-strip'
 import { RequirementFormDialog } from '../components/requirement-form-dialog'
 import { useRequirements } from '../hooks'
 import { PRIORITIES, PRIORITY_LABELS, STATUSES, STATUS_LABELS, type DateRange, type Priority, type Requirement, type RequirementStatus } from '../types'
@@ -94,7 +96,7 @@ export function RequirementsPage() {
     [search, status, priority, dates, project],
   )
   // La columna Proyecto solo aporta algo si la persona ve más de uno y no ha filtrado por uno
-  const showProject = (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
+  const showProject = MULTI_PROJECT && (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
   const visibleColumns = useMemo(() => (showProject ? columns : columns.filter((column) => column.id !== 'project')), [showProject])
   const activeProjects = projects.data?.filter((item) => item.status === 'ACTIVE') ?? []
   const canCreate = activeProjects.length > 0
@@ -130,6 +132,8 @@ export function RequirementsPage() {
           </>
         }
       />
+
+      <OverviewStrip projectId={projectIdOf(project)} />
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -170,8 +174,12 @@ export function RequirementsPage() {
                 ) : projects.data?.length === 0 ? (
                   <EmptyState
                     icon={ClipboardList}
-                    title="Todavía no participas en ningún proyecto"
-                    description="Los requerimientos se registran dentro de un proyecto. Pide a la gerencia que te añada al tuyo, o crea uno en la pantalla Proyectos si eres de la gerencia."
+                    title={MULTI_PROJECT ? 'Todavía no participas en ningún proyecto' : 'Tu cuenta todavía no tiene acceso'}
+                    description={
+                      MULTI_PROJECT
+                        ? 'Los requerimientos se registran dentro de un proyecto. Pide a la gerencia que te añada al tuyo, o crea uno en la pantalla Proyectos si eres de la gerencia.'
+                        : 'Pide a la gerencia que te dé acceso para ver y registrar requerimientos.'
+                    }
                   />
                 ) : (
                   <EmptyState

@@ -20,6 +20,11 @@ export function useRequirements(filters: RequirementFilters) {
   })
 }
 
+/** Cifras de conjunto de los requerimientos. Se refrescan solas. */
+export function useOverview(projectId?: number) {
+  return useQuery({ queryKey: [...KEY, 'overview', projectId ?? 'all'], queryFn: () => requirementsApi.overview(projectId), refetchInterval: LIVE_REFRESH_MS })
+}
+
 /** Un requerimiento con todo su historial. */
 export function useRequirement(id: number) {
   return useQuery({
@@ -64,5 +69,7 @@ export function useRequirementMutations() {
     addProgress: useMutation({ mutationFn: ({ id, input }: { id: number; input: ProgressInput }) => requirementsApi.addProgress(id, input), onSuccess: refresh }),
     addRisk: useMutation({ mutationFn: ({ id, input }: { id: number; input: RiskInput }) => requirementsApi.addRisk(id, input), onSuccess: refresh }),
     mitigateRisk: useMutation({ mutationFn: ({ riskId, mitigation }: { riskId: number; mitigation: string }) => requirementsApi.mitigateRisk(riskId, mitigation), onSuccess: refresh }),
+    removeProgress: useMutation({ mutationFn: (updateId: number) => requirementsApi.removeProgress(updateId), onSuccess: refresh }),
+    removeRisk: useMutation({ mutationFn: (riskId: number) => requirementsApi.removeRisk(riskId), onSuccess: refresh }),
   }
 }

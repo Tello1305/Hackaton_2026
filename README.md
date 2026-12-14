@@ -134,7 +134,10 @@ Detalles que evitan problemas:
 Reglas que el sistema hace cumplir:
 
 - Cada avance pertenece a un requerimiento, y su porcentaje (de 0 a 100) pasa a ser el avance actual.
-- Los avances y los riesgos no se borran: un riesgo resuelto queda como "mitigado".
+- Los avances y los riesgos no se editan: un riesgo resuelto queda como "mitigado". Solo la gerencia puede eliminar
+  uno registrado por error (ver "Borrar" en [Roles](#roles)).
+- La lista de requerimientos abre con un resumen: avance promedio, cuántos hay en cada estado, riesgos abiertos y los
+  que llevan 7 días sin actividad.
 - Un requerimiento cerrado ya no admite avances, riesgos ni cambios; conserva su cierre, su historial y sus riesgos.
 - Las pantallas se vuelven a consultar solas cada 15 segundos: el cliente ve un avance nuevo sin recargar.
 
@@ -177,16 +180,18 @@ y sus reportes, y tiene **miembros**: las personas que pueden verlo.
 - **Quién ve qué:** la gerencia ve todos los proyectos. El equipo técnico y los clientes ven solo los proyectos de los
   que son miembros, y dentro de ellos todo: requerimientos, avances, riesgos y reportes. Lo de otros proyectos no
   aparece en las listas, ni en el Excel, ni en el asistente, y abrirlo por su dirección devuelve "acceso denegado".
-- **Quién los gestiona:** la gerencia los crea, los edita, elige sus miembros y los archiva, desde la pantalla Proyectos.
+- **Quién los gestiona:** la gerencia los crea, los edita, elige sus miembros y los archiva, desde la pantalla Proyectos
+  (oculta mientras el sistema se use con un solo proyecto; ver más abajo).
 - **Un proyecto archivado** se sigue pudiendo consultar, pero ya no admite requerimientos nuevos.
 - **Cada reporte es de un proyecto.** "Desde el último reporte" significa el último de ese proyecto.
-- **La pantalla Proyectos es el inicio:** muestra cada proyecto con su avance promedio, cuántos requerimientos tiene
-  en cada estado, sus riesgos abiertos y los que llevan 7 días sin actividad.
-- **Hoy hay un solo proyecto, BOSS (cliente IBR), y el sistema se comporta como si no hubiera proyectos:** el backend
-  lo crea al arrancar, cada cuenta nueva entra sola como miembro, y con un solo proyecto las pantallas no muestran
-  ni el filtro ni la columna de proyecto. Lo registrado antes de que existieran los proyectos pasa solo a BOSS.
-- **Para pasar a varios proyectos no hay que tocar código:** crea los demás en la pantalla Proyectos, elige sus
-  miembros y pon `PROJECTS_AUTO_JOIN=false` en `backend/.env` para que las cuentas nuevas ya no entren solas en BOSS.
+- **Hoy el sistema es solo de BOSS (cliente IBR) y los proyectos no se ven en pantalla:** no hay pantalla Proyectos
+  en el menú, ni filtro, ni columna, ni selector de proyecto en los formularios. El backend crea BOSS al arrancar,
+  cada cuenta nueva entra sola como miembro, y todo lo que se registra va a BOSS.
+- **Para pasar a varios proyectos no hay que tocar código:**
+  1. En `frontend/.env` pon `VITE_MULTI_PROJECT=true` y reinicia el frontend: vuelve la pantalla Proyectos (pasa a
+     ser el inicio, con el avance de cada proyecto), el filtro y el selector de proyecto.
+  2. Crea los demás proyectos en esa pantalla y elige sus miembros.
+  3. En `backend/.env` pon `PROJECTS_AUTO_JOIN=false` para que las cuentas nuevas ya no entren solas en BOSS.
 
 La regla de acceso está en un solo sitio: `modules/projects/application/ProjectAccessService.java`.
 
@@ -201,8 +206,17 @@ La regla de acceso está en un solo sitio: `modules/projects/application/Project
 Una cuenta nueva entra sola en el proyecto BOSS. Con `PROJECTS_AUTO_JOIN=false`, no ve nada hasta que la gerencia
 la añade a un proyecto.
 
-**Borrar:** los avances y los riesgos no se borran nunca. Un requerimiento solo lo puede eliminar la gerencia, y se va
-con sus avances, sus evidencias y sus riesgos; está pensado para lo que se registró por error.
+**Borrar** es solo para la gerencia, siempre con confirmación, y está pensado para pruebas y para lo registrado por error:
+
+| Qué | Dónde | Qué pasa |
+|---|---|---|
+| Un requerimiento | Dentro del requerimiento, botón "Eliminar" | Se va con sus avances, evidencias y riesgos. También si está cerrado |
+| Un avance | Debajo de cada avance, "Eliminar avance" | Se va con sus evidencias; el requerimiento vuelve al porcentaje del avance anterior (o a 0 y "pendiente") |
+| Un riesgo | En la tarjeta Riesgos, "Eliminar riesgo" | Deja de contar como abierto |
+| Un reporte | Dentro del reporte (también el equipo técnico) | Los avances que cubría no se tocan |
+| Un usuario | Pantalla Usuarios | No se puede si ya registró requerimientos, avances o riesgos: desactívalo |
+
+En un requerimiento **cerrado** no se borran avances ni riesgos sueltos: su historial se conserva entero.
 
 - En el **backend** un permiso se pone con `@PreAuthorize("hasRole('ADMIN')")` sobre el controller o el método.
 - En el **frontend** una ruta se protege con `<ProtectedRoute roles={['ADMIN']} />` y un botón se oculta con `<Can roles={[...]}>`.
@@ -457,7 +471,10 @@ al backend (mira `features/items/hooks.ts` como ejemplo) y quita la etiqueta "Da
 
 ### Cambiar el nombre y los colores
 
+El sistema lleva la marca de BOSS (logo y azul).
+
 - Nombre y lema: `frontend/src/config/app.ts`.
+- Logo: `frontend/src/assets/brand/` (versión blanca para fondos azules y azul para fondos claros) y `frontend/public/favicon.png`.
 - Colores y tipografías: `frontend/src/styles/index.css` (bloque `@theme`).
 
 ## Comprobar que todo funciona

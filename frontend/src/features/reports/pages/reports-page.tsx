@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { MULTI_PROJECT } from '@/config/app'
 import { Pagination } from '@/components/ui/pagination'
 import { useAuth } from '@/features/auth/auth-context'
 import { ALL_PROJECTS, ProjectFilter, projectIdOf } from '@/features/projects/components/project-select'
@@ -73,7 +74,7 @@ export function ReportsPage() {
   const [generating, setGenerating] = useState(false)
   const reports = useReports({ page, size: 10, projectId: projectIdOf(project) })
   // La columna Proyecto solo aporta algo si la persona ve más de uno y no ha filtrado por uno
-  const showProject = (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
+  const showProject = MULTI_PROJECT && (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
   const visibleColumns = useMemo(() => (showProject ? columns : columns.filter((column) => column.id !== 'project')), [showProject])
   const hasProjects = (projects.data?.length ?? 0) > 0
 
@@ -93,7 +94,7 @@ export function ReportsPage() {
       />
 
       <Card>
-        {(projects.data?.length ?? 0) > 1 && (
+        {MULTI_PROJECT && (projects.data?.length ?? 0) > 1 && (
           <div className="mb-4">
             <ProjectFilter
               value={project}

@@ -202,7 +202,7 @@ class RequirementFlowTest extends RequirementTestSupport {
     }
 
     @Test
-    void losRiesgosSeRegistranSeMitiganYNuncaSeBorran() throws Exception {
+    void losRiesgosSeRegistranSeMitiganYSiguenEnElHistorial() throws Exception {
         String admin = adminToken();
         Integer id = createRequirement(admin, "Riesgos de la migración");
 

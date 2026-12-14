@@ -64,6 +64,8 @@ pedir algo de otro proyecto devuelve 403.
 | POST   | `/api/requirements/{id}/progress` | Registrar un avance. Formulario multipart: `description`, `percent` (0 a 100) y `files` (imágenes o videos) (ADMIN y SUPERVISOR) |
 | POST   | `/api/requirements/{id}/risks` | Registrar un riesgo `{description, level, mitigation?}` (ADMIN y SUPERVISOR) |
 | PUT    | `/api/risks/{id}/mitigate` | Marcar un riesgo como mitigado `{mitigation?}` (ADMIN y SUPERVISOR) |
+| DELETE | `/api/progress/{id}` | Eliminar un avance con sus evidencias; el requerimiento vuelve al porcentaje del avance anterior. No si está cerrado (ADMIN) |
+| DELETE | `/api/risks/{id}` | Eliminar un riesgo. No si el requerimiento está cerrado (ADMIN) |
 | POST   | `/api/requirements/{id}/close` | Cerrar `{note?}` (ADMIN y SUPERVISOR) |
 | GET    | `/api/progress?projectId=&from=&to=&page=0&size=20` | Avances de los proyectos visibles entre dos fechas |
 | GET    | `/api/requirements/export?projectId=&search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
