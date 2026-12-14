@@ -220,8 +220,25 @@ Qué hace hoy la IA y dónde está:
 |---|---|
 | Personalidad e instrucciones del asistente | `backend/src/main/resources/prompts/asistente.txt` |
 | Chat con memoria y respuesta en streaming | `modules/ai/application/AssistantService.java` |
-| Acciones que la IA puede ejecutar sobre los datos | `modules/ai/application/tools/ItemTools.java` |
+| Consultas que el asistente hace sobre los requerimientos | `modules/ai/application/tools/RequirementTools.java` |
+| Resumen del reporte de despliegue | `modules/reports/application/ReportWriter.java` y `prompts/reporte.txt` |
 | Leer una foto o PDF y devolver datos ordenados | `modules/ai/application/ExtractionService.java` |
+
+### Qué sabe responder el asistente
+
+El asistente contesta con los datos reales del sistema. Solo consulta: no registra ni cambia nada, así que
+cualquier rol puede usarlo sin riesgo. Tiene seis consultas:
+
+| Pregunta de ejemplo | Consulta que usa |
+|---|---|
+| "¿Cómo va el proyecto?" | `resumenDelProyecto`: totales por estado, avance promedio, riesgos abiertos y requerimientos sin actividad en 7 días |
+| "¿Cuáles están pendientes?", "busca el de ventas" | `buscarRequerimientos`: por texto, estado, prioridad o fechas |
+| "¿Cómo va REQ-012?" | `verRequerimiento`: detalle, últimos avances, riesgos y cierre |
+| "¿Qué se avanzó esta semana?" | `avancesPorFecha`: por rango; sin fechas, los últimos 7 días |
+| "¿Qué riesgos siguen abiertos?" | `riesgosAbiertos` |
+| "¿Cuál fue el último reporte?" | `ultimosReportes` |
+
+Estas mismas consultas sirven para el bot de WhatsApp: basta con pasarle al asistente el mensaje de la persona.
 
 ## Cómo está organizado
 
@@ -310,8 +327,10 @@ Mira `UserRepository.search` como ejemplo de filtros opcionales.
 
 ### Darle una capacidad nueva al asistente
 
-Crea `modules/ai/application/tools/EquipoTools.java` copiando `ItemTools.java`: cada método con `@Tool` es una acción
-que la IA decide cuándo usar. Después agrégala en el constructor de `AssistantService`, en `.defaultTools(...)`.
+Añade un método con `@Tool` en `modules/ai/application/tools/RequirementTools.java`, o crea otra clase igual para
+otro tema: cada método con `@Tool` es una consulta o una acción que la IA decide cuándo usar, y su `description`
+es lo que la IA lee para saber para qué sirve. Si es una clase nueva, agrégala en el constructor de
+`AssistantService`, en `.defaultTools(...)`. `ItemTools.java` es un ejemplo con acciones que sí modifican datos.
 
 ### Conectar el panel a datos reales
 

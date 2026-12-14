@@ -252,7 +252,7 @@ public class RequirementService {
     // ---------------------------------------------------------------- Apoyo
 
     /** Cuántos riesgos abiertos tiene cada uno de estos requerimientos. */
-    Map<Long, Long> openRisksOf(Collection<Requirement> requirements) {
+    public Map<Long, Long> openRisksOf(Collection<Requirement> requirements) {
         Map<Long, Long> counts = new HashMap<>();
         if (requirements.isEmpty()) {
             return counts;
