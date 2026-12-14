@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Solo actúa con el perfil "supabase". Prepara la conexión a partir de lo que se copia del panel de Supabase:
@@ -32,7 +33,8 @@ public class SupabaseConnectionSetup {
     private static final String WHERE = "Los datos están en el panel de Supabase: botón \"Connect\" > \"Session pooler\" > pestaña JDBC. "
             + "Van en el archivo backend/.env (en local) o en las variables de entorno del servidor (al desplegar).";
 
-    private static final String PASSWORD_PLACEHOLDER = "[YOUR-PASSWORD]";
+    /** El hueco que deja el panel donde iría la contraseña: [YOUR-PASSWORD], [YOUR-DATABASE-PASSWORD]... */
+    private static final Pattern PASSWORD_PLACEHOLDER = Pattern.compile("^\\[.*\\]$");
 
     @Bean
     static BeanFactoryPostProcessor supabaseConnection(ConfigurableEnvironment environment) {
@@ -59,7 +61,7 @@ public class SupabaseConnectionSetup {
                 throw new IllegalStateException("Falta el usuario de Supabase: pega la cadena JDBC completa "
                         + "en SUPABASE_DB_URL o define SUPABASE_DB_USER (tiene la forma postgres.REFERENCIA). " + WHERE);
             }
-            if (password.isEmpty() || password.contains(PASSWORD_PLACEHOLDER)) {
+            if (password.isEmpty() || PASSWORD_PLACEHOLDER.matcher(password).matches()) {
                 throw new IllegalStateException("Falta la contraseña de la base de datos: escríbela en "
                         + "SUPABASE_DB_PASSWORD. Es la que elegiste al crear el proyecto de Supabase "
                         + "(se puede restablecer en Database > Settings).");
