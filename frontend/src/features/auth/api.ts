@@ -6,6 +6,6 @@ export const authApi = {
   login: (input: LoginInput) => api.post<AuthResponse>('/auth/login', input),
   register: (input: RegisterInput) => api.post<AuthResponse>('/auth/register', input),
   me: () => api.get<SessionUser>('/auth/me'),
-  updateProfile: (input: { name: string }) => api.put<SessionUser>('/auth/me', input),
+  updateProfile: (input: { name: string; phone: string | null }) => api.put<SessionUser>('/auth/me', input),
   changePassword: (input: { currentPassword: string; newPassword: string }) => api.put<void>('/auth/me/password', input),
 }

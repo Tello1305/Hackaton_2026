@@ -9,6 +9,7 @@ import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
 import com.uai.hackaton_base.shared.exception.BadRequestException;
 import com.uai.hackaton_base.shared.exception.ResourceNotFoundException;
+import com.uai.hackaton_base.shared.validation.PhoneNumbers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,17 +19,20 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Administración de usuarios (solo ADMIN, ver UserController).
  * Reglas que protege:
- *  - el email es único;
+ *  - el email es único, y el número de WhatsApp también;
  *  - un administrador no puede desactivarse, degradarse ni eliminarse a sí mismo;
  *  - el sistema nunca se queda sin un administrador activo.
  */
 @Service
 @RequiredArgsConstructor
 public class UserService {
+
+    public static final String PHONE_TAKEN = "Ya existe una cuenta con ese número de WhatsApp";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -45,15 +49,32 @@ public class UserService {
         return UserResponse.from(getOrThrow(id));
     }
 
+    /**
+     * Para el bot de WhatsApp: quién escribe desde este número.
+     * Recibe el remitente tal como lo entrega WhatsApp ("51987654321", "whatsapp:+51987654321", "51987654321@c.us").
+     * Devuelve vacío si nadie tiene ese número o si su cuenta está desactivada.
+     */
+    @Transactional(readOnly = true)
+    public Optional<User> findByPhone(String sender) {
+        return Optional.ofNullable(PhoneNumbers.fromWhatsApp(sender))
+                .flatMap(userRepository::findByPhone)
+                .filter(User::isActive);
+    }
+
     @Transactional
     public UserResponse create(UserCreateRequest request) {
         String email = normalizeEmail(request.email());
         if (userRepository.existsByEmail(email)) {
             throw new BadRequestException("Ya existe una cuenta registrada con ese email");
         }
+        String phone = PhoneNumbers.normalize(request.phone());
+        if (phone != null && userRepository.existsByPhone(phone)) {
+            throw new BadRequestException(PHONE_TAKEN);
+        }
         User user = User.builder()
                 .name(request.name().trim())
                 .email(email)
+                .phone(phone)
                 .password(passwordEncoder.encode(request.password()))
                 .role(request.role())
                 .active(true)
@@ -68,6 +89,10 @@ public class UserService {
         if (userRepository.existsByEmailAndIdNot(email, id)) {
             throw new BadRequestException("Ya existe una cuenta registrada con ese email");
         }
+        String phone = PhoneNumbers.normalize(request.phone());
+        if (phone != null && userRepository.existsByPhoneAndIdNot(phone, id)) {
+            throw new BadRequestException(PHONE_TAKEN);
+        }
 
         boolean losesAdminAccess = user.getRole() == Role.ADMIN && user.isActive()
                 && (request.role() != Role.ADMIN || !request.active());
@@ -80,6 +105,7 @@ public class UserService {
 
         user.setName(request.name().trim());
         user.setEmail(email);
+        user.setPhone(phone);
         user.setRole(request.role());
         user.setActive(request.active());
         return UserResponse.from(userRepository.saveAndFlush(user));

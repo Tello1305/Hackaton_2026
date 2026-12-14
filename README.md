@@ -101,6 +101,28 @@ Detalles que evitan problemas:
   Si la tabla de usuarios ya existe, ejecuta además en la base de datos
   `alter table app.users drop constraint users_role_check;` porque PostgreSQL recuerda la lista de roles antigua.
 
+## Número de WhatsApp de cada usuario
+
+Cada usuario puede tener un número de WhatsApp (columna `phone` de la tabla `app.users`). Es opcional, no se
+repite entre cuentas y se guarda siempre igual: `+`, código de país y número, sin espacios (`+51987654321`).
+
+- **Dónde se escribe:** en la pantalla de Usuarios (al crear o editar) y en "Mi perfil". Se puede escribir con
+  espacios o guiones; el sistema lo limpia. Sin código de país no se acepta.
+- **Administrador inicial:** la línea `ADMIN_PHONE=+51987654321` en `backend/.env` le pone número cuando se crea
+  por primera vez. Si el administrador ya existe, se cambia desde la pantalla de Usuarios.
+- **Para el bot de WhatsApp:** el bot recibe el número de quien escribe y pregunta al sistema quién es.
+
+  ```java
+  // userService es UserService (modules/users/application)
+  Optional<User> persona = userService.findByPhone(remitente);
+  ```
+
+  `remitente` se pasa tal como lo entrega WhatsApp: `51987654321`, `whatsapp:+51987654321` o `51987654321@c.us`.
+  Si nadie tiene ese número, o su cuenta está desactivada, devuelve vacío y el bot no debe responder con datos.
+  Con la persona en la mano, su rol (`persona.getRole()`) dice qué puede consultar.
+- **En otra entidad** (por ejemplo, el teléfono de un cliente): anota el campo del DTO con `@Phone` y guarda
+  `PhoneNumbers.normalize(valor)`. Están en `shared/validation`.
+
 ## Inteligencia artificial
 
 El asistente necesita una clave de Anthropic (Claude). Se define como variable de entorno antes de arrancar el backend:
@@ -138,6 +160,7 @@ shared/                 lo común a todo el sistema
   domain/               base de todas las entidades (id y fechas)
   exception/            traduce cualquier error a una respuesta clara
   security/             JWT y reglas de acceso
+  validation/           validaciones reutilizables (números de teléfono)
 modules/                un módulo por tema
   auth/                 registro, inicio de sesión, mi perfil
   users/                administración de usuarios y roles

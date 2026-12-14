@@ -5,6 +5,8 @@ export interface User {
   id: number
   name: string
   email: string
+  /** Número de WhatsApp en formato internacional ("+51987654321"), o null si no tiene. */
+  phone: string | null
   role: Role
   active: boolean
   createdAt: string
@@ -16,6 +18,7 @@ export interface UserCreateInput {
   email: string
   password: string
   role: Role
+  phone: string | null
 }
 
 export interface UserUpdateInput {
@@ -23,6 +26,7 @@ export interface UserUpdateInput {
   email: string
   role: Role
   active: boolean
+  phone: string | null
 }
 
 export interface UserFilters extends PageParams {

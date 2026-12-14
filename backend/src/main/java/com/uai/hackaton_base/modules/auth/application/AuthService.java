@@ -5,12 +5,14 @@ import com.uai.hackaton_base.modules.auth.application.dto.ChangePasswordRequest;
 import com.uai.hackaton_base.modules.auth.application.dto.LoginRequest;
 import com.uai.hackaton_base.modules.auth.application.dto.RegisterRequest;
 import com.uai.hackaton_base.modules.auth.application.dto.UpdateProfileRequest;
+import com.uai.hackaton_base.modules.users.application.UserService;
 import com.uai.hackaton_base.modules.users.domain.Role;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
 import com.uai.hackaton_base.shared.exception.BadRequestException;
 import com.uai.hackaton_base.shared.exception.ResourceNotFoundException;
 import com.uai.hackaton_base.shared.security.JwtService;
+import com.uai.hackaton_base.shared.validation.PhoneNumbers;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -65,7 +67,12 @@ public class AuthService {
     @Transactional
     public AuthResponse.UserSummary updateProfile(Long userId, UpdateProfileRequest request) {
         User user = getOrThrow(userId);
+        String phone = PhoneNumbers.normalize(request.phone());
+        if (phone != null && userRepository.existsByPhoneAndIdNot(phone, userId)) {
+            throw new BadRequestException(UserService.PHONE_TAKEN);
+        }
         user.setName(request.name().trim());
+        user.setPhone(phone);
         return AuthResponse.UserSummary.from(userRepository.save(user));
     }
 

@@ -50,7 +50,7 @@ export function UsersPage() {
   const columns = useMemo<ColumnDef<User>[]>(() => {
     const toggleActive = async (target: User) => {
       try {
-        await update.mutateAsync({ id: target.id, input: { name: target.name, email: target.email, role: target.role, active: !target.active } })
+        await update.mutateAsync({ id: target.id, input: { name: target.name, email: target.email, phone: target.phone, role: target.role, active: !target.active } })
         toast.success(target.active ? 'Cuenta desactivada' : 'Cuenta activada')
       } catch (error) {
         toast.error(errorMessage(error))
@@ -72,6 +72,12 @@ export function UsersPage() {
             </div>
           </div>
         ),
+      },
+      {
+        header: 'WhatsApp',
+        accessorKey: 'phone',
+        cell: ({ row }) =>
+          row.original.phone ? <span className="tabular-nums">{row.original.phone}</span> : <span className="text-muted">Sin número</span>,
       },
       { header: 'Rol', accessorKey: 'role', cell: ({ row }) => <RoleBadge role={row.original.role} /> },
       {
@@ -174,9 +180,9 @@ export function UsersPage() {
               setSearch(value)
               setPage(0)
             }}
-            placeholder="Buscar por nombre o email"
+            placeholder="Buscar por nombre, email o número"
             label="Buscar usuarios"
-            className="w-full sm:w-72"
+            className="w-full sm:w-80"
           />
           <Select
             appearance="pill"
@@ -202,7 +208,7 @@ export function UsersPage() {
               loading={users.isPending}
               empty={
                 hasFilters ? (
-                  <EmptyState icon={UserSearch} title="Ningún usuario coincide con la búsqueda" description="Prueba con otro nombre, otro email u otro rol." />
+                  <EmptyState icon={UserSearch} title="Ningún usuario coincide con la búsqueda" description="Prueba con otro nombre, otro email, otro número u otro rol." />
                 ) : (
                   <EmptyState title="Todavía no hay usuarios" action={<Button onClick={openCreate}>Nuevo usuario</Button>} />
                 )

@@ -9,6 +9,7 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
 import { applyFieldErrors, errorMessage } from '@/lib/api-error'
+import { optionalPhone, phoneOrNull } from '@/lib/phone'
 import { authApi } from '../api'
 import { useAuth } from '../auth-context'
 import { PasswordInput } from '../components/password-input'
@@ -16,6 +17,7 @@ import { RoleBadge } from '../components/role-badge'
 
 const profileSchema = z.object({
   name: z.string().trim().min(1, 'Escribe tu nombre').max(120, 'Usa 120 caracteres como máximo'),
+  phone: optionalPhone,
 })
 type ProfileValues = z.infer<typeof profileSchema>
 
@@ -34,7 +36,7 @@ type PasswordValues = z.infer<typeof passwordSchema>
 export function ProfilePage() {
   const { user, setUser } = useAuth()
 
-  const profile = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), values: { name: user?.name ?? '' } })
+  const profile = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), values: { name: user?.name ?? '', phone: user?.phone ?? '' } })
   const password = useForm<PasswordValues>({
     resolver: zodResolver(passwordSchema),
     defaultValues: { currentPassword: '', newPassword: '', confirmPassword: '' },
@@ -44,7 +46,7 @@ export function ProfilePage() {
 
   const saveProfile = profile.handleSubmit(async (values) => {
     try {
-      setUser(await authApi.updateProfile(values))
+      setUser(await authApi.updateProfile({ name: values.name, phone: phoneOrNull(values.phone) }))
       toast.success('Perfil actualizado')
     } catch (error) {
       if (!applyFieldErrors(error, profile.setError)) toast.error(errorMessage(error))
@@ -79,6 +81,13 @@ export function ProfilePage() {
           <form onSubmit={saveProfile} noValidate className="space-y-4">
             <FormField label="Nombre completo" error={profile.formState.errors.name?.message}>
               <Input autoComplete="name" {...profile.register('name')} />
+            </FormField>
+            <FormField
+              label="Número de WhatsApp"
+              error={profile.formState.errors.phone?.message}
+              hint="Opcional, con código de país. El bot de WhatsApp te reconoce por este número."
+            >
+              <Input type="tel" inputMode="tel" autoComplete="tel" placeholder="+51 987 654 321" {...profile.register('phone')} />
             </FormField>
             <Button type="submit" loading={profile.formState.isSubmitting} disabled={!profile.formState.isDirty}>
               Guardar cambios
