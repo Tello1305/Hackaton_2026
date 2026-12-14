@@ -15,7 +15,7 @@ class ConformityTest extends RequirementTestSupport {
     void alCerrarQuedaEsperandoLaConformidadYElClienteLaDa() throws Exception {
         String admin = adminToken();
         String client = tokenFor("cliente.conforme@example.com", "USER");
-        Integer id = closedRequirement(admin, "Reporte que el cliente aprueba");
+        Integer id = closedRequirement(client, admin, "Reporte que el cliente aprueba");
 
         mockMvc.perform(withToken(get("/api/requirements/" + id), client))
                 .andExpect(jsonPath("$.data.status").value("CLOSED"))
@@ -52,7 +52,7 @@ class ConformityTest extends RequirementTestSupport {
     void siElClienteLoDevuelveVuelveAEstarEnProgresoConSuMotivo() throws Exception {
         String admin = adminToken();
         String client = tokenFor("cliente.devuelve@example.com", "USER");
-        Integer id = closedRequirement(admin, "Cierre de caja que se devuelve");
+        Integer id = closedRequirement(client, admin, "Cierre de caja que se devuelve");
 
         // Devolver exige decir por qué
         mockMvc.perform(withToken(post("/api/requirements/" + id + "/return"), client)).andExpect(status().isBadRequest());
@@ -102,7 +102,7 @@ class ConformityTest extends RequirementTestSupport {
     void laConformidadEsDelClienteODeLaGerenciaNuncaDelEquipoTecnico() throws Exception {
         String admin = adminToken();
         String technician = tokenFor("tecnico.conformidad@example.com", "SUPERVISOR");
-        Integer id = closedRequirement(admin, "Quien lo hizo no lo aprueba");
+        Integer id = closedRequirement(admin, admin, "Quien lo hizo no lo aprueba");
 
         mockMvc.perform(withToken(post("/api/requirements/" + id + "/approve"), technician)).andExpect(status().isForbidden());
         mockMvc.perform(json(withToken(post("/api/requirements/" + id + "/return"), technician), """
@@ -129,8 +129,8 @@ class ConformityTest extends RequirementTestSupport {
     void elResumenCuentaLosQueEsperanConformidadYAlBorrarSeVaSuHistorial() throws Exception {
         String admin = adminToken();
         Integer project = projectNamed("Proyecto de conformidades");
-        Integer waiting = closedRequirementIn(admin, project, "Espera conformidad");
-        Integer approved = closedRequirementIn(admin, project, "Ya tiene conformidad");
+        Integer waiting = closedRequirementIn(admin, admin, project, "Espera conformidad");
+        Integer approved = closedRequirementIn(admin, admin, project, "Ya tiene conformidad");
         mockMvc.perform(withToken(post("/api/requirements/" + approved + "/approve"), admin)).andExpect(status().isOk());
 
         mockMvc.perform(withToken(get("/api/requirements/overview").param("projectId", project.toString()), admin))
@@ -146,19 +146,20 @@ class ConformityTest extends RequirementTestSupport {
         mockMvc.perform(withToken(get("/api/requirements/" + approved), admin)).andExpect(status().isNotFound());
     }
 
-    private Integer closedRequirement(String token, String title) throws Exception {
-        return closedRequirementIn(token, projectId(), title);
+    private Integer closedRequirement(String requester, String team, String title) throws Exception {
+        return closedRequirementIn(requester, team, projectId(), title);
     }
 
-    private Integer closedRequirementIn(String token, Integer projectId, String title) throws Exception {
-        String created = mockMvc.perform(json(withToken(post("/api/requirements"), token), """
+    /** Un requerimiento que pidió "requester" y que "team" llevó al 100 % y cerró. */
+    private Integer closedRequirementIn(String requester, String team, Integer projectId, String title) throws Exception {
+        String created = mockMvc.perform(json(withToken(post("/api/requirements"), requester), """
                         {"projectId": %d, "title": "%s", "description": "Detalle", "priority": "MEDIUM"}
                         """.formatted(projectId, title)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         Integer id = com.jayway.jsonpath.JsonPath.read(created, "$.data.id");
-        addProgress(token, id, "Terminado", "100").andExpect(status().isOk());
-        mockMvc.perform(json(withToken(post("/api/requirements/" + id + "/close"), token), """
+        addProgress(team, id, "Terminado", "100").andExpect(status().isOk());
+        mockMvc.perform(json(withToken(post("/api/requirements/" + id + "/close"), team), """
                 {"note": "Listo para revisión del cliente"}
                 """)).andExpect(status().isOk());
         return id;

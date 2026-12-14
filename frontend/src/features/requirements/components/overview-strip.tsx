@@ -12,9 +12,11 @@ interface OverviewStripProps {
   projectId?: number
   /** Deja la lista de abajo mostrando solo los que esperan la conformidad del cliente. */
   onShowAwaiting?: () => void
+  /** true cuando quien mira es un cliente: las cifras son solo de sus requerimientos y los textos le hablan a él. */
+  ownOnly?: boolean
 }
 
-export function OverviewStrip({ projectId, onShowAwaiting }: OverviewStripProps) {
+export function OverviewStrip({ projectId, onShowAwaiting, ownOnly }: OverviewStripProps) {
   const overview = useOverview(projectId)
   const data = overview.data
   // Sin requerimientos todavía no hay nada que resumir: la lista ya explica cómo empezar
@@ -52,8 +54,8 @@ export function OverviewStrip({ projectId, onShowAwaiting }: OverviewStripProps)
           <span className="flex items-start gap-1.5">
             <Hourglass className="mt-0.5 size-4 shrink-0 text-brand-strong" aria-hidden />
             {data.awaitingApproval === 1
-              ? '1 requerimiento terminado espera la conformidad del cliente.'
-              : `${data.awaitingApproval} requerimientos terminados esperan la conformidad del cliente.`}
+              ? `1 requerimiento terminado espera ${ownOnly ? 'tu conformidad' : 'la conformidad del cliente'}.`
+              : `${data.awaitingApproval} requerimientos terminados esperan ${ownOnly ? 'tu conformidad' : 'la conformidad del cliente'}.`}
           </span>
           {onShowAwaiting && (
             <Button variant="link" size="sm" onClick={onShowAwaiting}>

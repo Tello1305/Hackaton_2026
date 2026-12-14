@@ -274,12 +274,13 @@ class ProjectAccessTest extends ApiTestSupport {
         mockMvc.perform(withToken(get("/api/reports/preview").param("projectId", boss.toString()), admin))
                 .andExpect(jsonPath("$.data.periodStart").exists());
 
-        // Solo lo ve quien puede ver el proyecto
-        mockMvc.perform(withToken(get("/api/reports/" + reportId), bossClient)).andExpect(status().isOk());
-        mockMvc.perform(withToken(get("/api/reports/" + reportId), shopClient)).andExpect(status().isForbidden());
-        mockMvc.perform(withToken(get("/api/reports"), shopClient)).andExpect(jsonPath("$.data.content.length()").value(0));
-        mockMvc.perform(withToken(get("/api/reports"), bossClient))
+        // Solo lo ve el equipo que puede ver el proyecto. Los clientes no ven reportes: hablan de todos los requerimientos.
+        mockMvc.perform(withToken(get("/api/reports/" + reportId), bossTech)).andExpect(status().isOk());
+        mockMvc.perform(withToken(get("/api/reports"), bossTech))
                 .andExpect(jsonPath("$.data.content[0].project.name").value("BOSS"));
+        mockMvc.perform(withToken(get("/api/reports/" + reportId), bossClient)).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get("/api/reports/" + reportId), shopClient)).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get("/api/reports"), shopClient)).andExpect(status().isForbidden());
         mockMvc.perform(json(withToken(post("/api/reports"), bossTech), """
                         {"projectId": %d}
                         """.formatted(shop)))
@@ -364,8 +365,8 @@ class ProjectAccessTest extends ApiTestSupport {
         mockMvc.perform(withToken(get("/api/requirements/" + orphan), admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.project.name").value("BOSS"));
-        // Los miembros de BOSS lo ven
-        mockMvc.perform(withToken(get("/api/requirements/" + orphan), bossClient)).andExpect(status().isOk());
+        // El equipo de BOSS lo ve
+        mockMvc.perform(withToken(get("/api/requirements/" + orphan), bossTech)).andExpect(status().isOk());
 
         // Sin nada pendiente, volver a ejecutarlo no cambia nada
         defaultProject.run();

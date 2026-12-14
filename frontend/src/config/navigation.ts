@@ -20,7 +20,8 @@ export const NAVIGATION: NavItem[] = [
   ...(MULTI_PROJECT ? [{ label: 'Proyectos', to: '/proyectos', icon: FolderKanban }] : []),
   { label: 'Requerimientos', to: '/requerimientos', icon: ClipboardList },
   { label: 'Seguimiento', to: '/seguimiento', icon: Activity },
-  { label: 'Reportes', to: '/reportes', icon: FileText },
+  // Un reporte resume todos los requerimientos del proyecto: es solo para el equipo. El cliente ve solo los suyos.
+  { label: 'Reportes', to: '/reportes', icon: FileText, roles: ['ADMIN', 'SUPERVISOR'] },
   { label: 'Asistente', to: '/asistente', icon: Sparkles },
   { label: 'Usuarios', to: '/usuarios', icon: Users, roles: ['ADMIN'] },
 ]

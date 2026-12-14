@@ -57,7 +57,7 @@ pedir algo de otro proyecto devuelve 403.
 | GET    | `/api/requirements?projectId=&search=&status=&priority=&awaitingApproval=&from=&to=&page=0&size=10` | Lista paginada de requerimientos de los proyectos visibles. `awaitingApproval=true` deja solo los cerrados que esperan la conformidad del cliente. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
 | GET    | `/api/requirements/overview?projectId=` | Cifras de un proyecto, o de todos los visibles sumados: totales por estado, avance promedio y riesgos abiertos |
 | GET    | `/api/requirements/overview/projects` | Las mismas cifras, una fila por proyecto visible |
-| GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre |
+| GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre. Un cliente (USER) solo ve los que registró; en la lista, el seguimiento, el resumen y el Excel pasa lo mismo |
 | POST   | `/api/requirements` | Registrar `{projectId, title, description, priority}`; `priority` es `HIGH`, `MEDIUM` o `LOW` |
 | DELETE | `/api/requirements/{id}` | Eliminar con sus avances, evidencias y riesgos (ADMIN) |
 | PUT    | `/api/requirements/{id}` | Editar (el equipo o quien lo registró; no si está cerrado) |
@@ -71,8 +71,8 @@ pedir algo de otro proyecto devuelve 403.
 | POST   | `/api/requirements/{id}/return` | Devolverlo al equipo `{reason}`; vuelve a estar en progreso (USER y ADMIN) |
 | GET    | `/api/progress?projectId=&from=&to=&page=0&size=20` | Avances de los proyectos visibles entre dos fechas |
 | GET    | `/api/requirements/export?projectId=&search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
-| GET    | `/api/reports?projectId=&page=0&size=10` | Reportes de avance de los proyectos visibles, del más reciente al más antiguo |
-| GET    | `/api/reports/{id}` | Un reporte: resumen, cifras, avance por requerimiento, cierres, requerimientos nuevos y riesgos abiertos |
+| GET    | `/api/reports?projectId=&page=0&size=10` | Reportes de avance de los proyectos visibles, del más reciente al más antiguo (ADMIN y SUPERVISOR) |
+| GET    | `/api/reports/{id}` | Un reporte: resumen, cifras, avance por requerimiento, cierres, requerimientos nuevos y riesgos abiertos (ADMIN y SUPERVISOR) |
 | GET    | `/api/reports/preview?projectId=&from=&to=` | Qué cubriría un reporte de ese proyecto generado ahora; sin fechas, desde su último reporte (ADMIN y SUPERVISOR) |
 | POST   | `/api/reports` | Generar `{projectId, name?, from?, to?}`; sin fechas cubre desde el último reporte del proyecto. La IA redacta el resumen (ADMIN y SUPERVISOR) |
 | POST   | `/api/reports/{id}/summary` | Volver a redactar el resumen con la IA (ADMIN y SUPERVISOR) |

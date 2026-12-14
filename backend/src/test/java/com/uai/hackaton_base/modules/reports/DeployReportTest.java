@@ -235,12 +235,13 @@ class DeployReportTest extends ReportTestSupport {
 
     @Test
     @Order(7)
-    void elClienteLeeLosReportesPeroNoLosGeneraNiLosBorra() throws Exception {
+    void losReportesSonDelEquipoElClienteNoLosVeNiLosGenera() throws Exception {
         String client = tokenFor("cliente-reportes@ibr.com", "USER");
         String technician = tokenFor("tecnico-reportes@waytech.com", "SUPERVISOR");
 
-        mockMvc.perform(withToken(get("/api/reports"), client)).andExpect(status().isOk());
-        mockMvc.perform(withToken(get("/api/reports/" + firstReport), client))
+        mockMvc.perform(withToken(get("/api/reports"), client)).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get("/api/reports/" + firstReport), client)).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get("/api/reports/" + firstReport), technician))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.summary").value(AI_TEXT));
         generate(client, "{}").andExpect(status().isForbidden());

@@ -53,8 +53,14 @@ export const router = createBrowserRouter([
               { path: '/requerimientos', element: <RequirementsPage /> },
               { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
               { path: '/seguimiento', element: <TrackingPage /> },
-              { path: '/reportes', element: <ReportsPage /> },
-              { path: '/reportes/:id', element: <ReportDetailPage /> },
+              // Solo el equipo (gerencia y equipo técnico) ve los reportes
+              {
+                element: <ProtectedRoute roles={['ADMIN', 'SUPERVISOR']} />,
+                children: [
+                  { path: '/reportes', element: <ReportsPage /> },
+                  { path: '/reportes/:id', element: <ReportDetailPage /> },
+                ],
+              },
               // Pantallas de ejemplo (no están en el menú)
               { path: '/panel', element: <DashboardPage /> },
               { path: '/items', element: <ItemsPage /> },
