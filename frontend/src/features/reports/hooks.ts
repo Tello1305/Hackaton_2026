@@ -6,7 +6,7 @@ import type { ReportInput } from './types'
 const KEY = ['reports']
 
 /** Lista de reportes, del más reciente al más antiguo. Se refresca sola para que el cliente vea los nuevos. */
-export function useReports(params: PageParams) {
+export function useReports(params: PageParams & { projectId?: number }) {
   return useQuery({ queryKey: [...KEY, 'list', params], queryFn: () => reportsApi.list(params), placeholderData: keepPreviousData, refetchInterval: 15_000 })
 }
 
@@ -15,8 +15,14 @@ export function useReport(id: number) {
 }
 
 /** Qué cubriría un reporte con ese periodo. Solo se consulta mientras la ventana de generar está abierta. */
-export function useReportPreview(range: { from?: string; to?: string }, enabled: boolean) {
-  return useQuery({ queryKey: [...KEY, 'preview', range], queryFn: () => reportsApi.preview(range), enabled, gcTime: 0 })
+export function useReportPreview(params: { projectId?: number; from?: string; to?: string }, enabled: boolean) {
+  const { projectId, ...range } = params
+  return useQuery({
+    queryKey: [...KEY, 'preview', params],
+    queryFn: () => reportsApi.preview({ projectId: projectId as number, ...range }),
+    enabled: enabled && projectId !== undefined,
+    gcTime: 0,
+  })
 }
 
 export function useReportMutations() {

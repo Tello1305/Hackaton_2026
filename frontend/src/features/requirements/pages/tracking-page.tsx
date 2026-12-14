@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
 import { Skeleton } from '@/components/ui/skeleton'
+import { ALL_PROJECTS, ProjectFilter, projectIdOf } from '@/features/projects/components/project-select'
 import { errorMessage } from '@/lib/api-error'
 import { DateRangeFilter, datePresets } from '../components/date-range-filter'
 import { ExportButton } from '../components/export-button'
@@ -23,9 +24,10 @@ const presets = [
 /** Seguimiento: todos los avances registrados en un rango de fechas, de cualquier requerimiento. */
 export function TrackingPage() {
   const [dates, setDates] = useState<DateRange>(datePresets.last7Days)
+  const [project, setProject] = useState(ALL_PROJECTS)
   const [page, setPage] = useState(0)
 
-  const range = { from: dates.from || undefined, to: dates.to || undefined }
+  const range = { from: dates.from || undefined, to: dates.to || undefined, projectId: projectIdOf(project) }
   const feed = useProgressFeed({ ...range, page, size: 10 })
 
   const changeDates = (next: DateRange) => {
@@ -43,6 +45,13 @@ export function TrackingPage() {
 
       <Card>
         <div className="mb-6 flex flex-wrap items-center gap-3">
+          <ProjectFilter
+            value={project}
+            onChange={(value) => {
+              setProject(value)
+              setPage(0)
+            }}
+          />
           <DateRangeFilter value={dates} onChange={changeDates} />
           <div className="flex flex-wrap gap-2">
             {presets.map((preset) => {

@@ -1,4 +1,4 @@
-import { Activity, ClipboardList, FileText, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, ClipboardList, FileText, FolderKanban, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/features/auth/types'
 
 export interface NavItem {
@@ -15,6 +15,7 @@ export interface NavItem {
  * Para agregar una pantalla al menú, añade una línea aquí (y su ruta en app/router.tsx).
  */
 export const NAVIGATION: NavItem[] = [
+  { label: 'Proyectos', to: '/proyectos', icon: FolderKanban },
   { label: 'Requerimientos', to: '/requerimientos', icon: ClipboardList },
   { label: 'Seguimiento', to: '/seguimiento', icon: Activity },
   { label: 'Reportes', to: '/reportes', icon: FileText },

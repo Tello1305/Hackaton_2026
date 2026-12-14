@@ -1,3 +1,4 @@
+import type { ProjectRef } from '@/features/projects/types'
 import type { PageParams } from '@/types/api'
 
 /** Prioridad que el cliente le da a un requerimiento. Debe coincidir con el enum Priority del backend. */
@@ -37,6 +38,7 @@ export interface ProgressUpdate {
   requirementId: number
   requirementCode: string
   requirementTitle: string
+  projectName: string | null
   description: string
   percent: number
   author: Person
@@ -60,6 +62,8 @@ export interface Risk {
 export interface Requirement {
   id: number
   code: string
+  /** Proyecto al que pertenece. */
+  project: ProjectRef | null
   title: string
   description: string | null
   priority: Priority
@@ -81,6 +85,8 @@ export interface RequirementDetail extends Omit<Requirement, 'openRisks'> {
 }
 
 export interface RequirementInput {
+  /** Proyecto al que pertenece. Se elige al registrar y ya no cambia. */
+  projectId: number
   title: string
   description: string
   priority: Priority
@@ -110,11 +116,14 @@ export interface RequirementFilters extends PageParams {
   priority?: Priority
   from?: string
   to?: string
+  /** Solo los de este proyecto. Vacío = todos los proyectos que la persona puede ver. */
+  projectId?: number
 }
 
 export interface FeedFilters extends PageParams {
   from?: string
   to?: string
+  projectId?: number
 }
 
 /** Formatos y límites de las evidencias. Deben coincidir con RequirementService en el backend. */

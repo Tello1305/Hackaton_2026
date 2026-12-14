@@ -9,6 +9,8 @@ export const requirementsApi = {
   create: (input: RequirementInput) => api.post<RequirementDetail>('/requirements', input),
   update: (id: number, input: RequirementInput) => api.put<RequirementDetail>(`/requirements/${id}`, input),
   close: (id: number, note: string) => api.post<RequirementDetail>(`/requirements/${id}/close`, { note }),
+  /** Borra el requerimiento con sus avances, evidencias y riesgos. Solo la gerencia. */
+  remove: (id: number) => api.delete(`/requirements/${id}`),
 
   /** Un avance se envía como formulario porque puede llevar imágenes y videos. */
   addProgress: (id: number, input: ProgressInput) => {

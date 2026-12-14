@@ -1,6 +1,6 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { FileText, Sparkles } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { DataTable } from '@/components/data/data-table'
 import { EmptyState } from '@/components/data/empty-state'
@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
 import { useAuth } from '@/features/auth/auth-context'
+import { ALL_PROJECTS, ProjectFilter, projectIdOf } from '@/features/projects/components/project-select'
+import { useProjects } from '@/features/projects/hooks'
 import { errorMessage } from '@/lib/api-error'
 import { formatRelative } from '@/lib/format'
 import { GenerateReportDialog } from '../components/generate-report-dialog'
@@ -30,6 +32,7 @@ const columns: ColumnDef<ReportSummary>[] = [
       </Link>
     ),
   },
+  { id: 'project', header: 'Proyecto', enableSorting: false, cell: ({ row }) => <span className="text-muted">{row.original.project?.name ?? 'Sin proyecto'}</span> },
   { header: 'Avances', accessorKey: 'updatesCount', enableSorting: false, cell: ({ row }) => <span className="tabular">{row.original.updatesCount}</span> },
   { header: 'Cerrados', accessorKey: 'closedCount', enableSorting: false, cell: ({ row }) => <span className="tabular">{row.original.closedCount}</span> },
   { header: 'Riesgos abiertos', accessorKey: 'openRisksCount', enableSorting: false, cell: ({ row }) => <span className="tabular">{row.original.openRisksCount}</span> },
@@ -64,12 +67,18 @@ export function ReportsPage() {
   const { hasRole } = useAuth()
   // Solo el equipo genera reportes (el backend también lo valida)
   const canGenerate = hasRole('ADMIN', 'SUPERVISOR')
+  const projects = useProjects()
+  const [project, setProject] = useState(ALL_PROJECTS)
   const [page, setPage] = useState(0)
   const [generating, setGenerating] = useState(false)
-  const reports = useReports({ page, size: 10 })
+  const reports = useReports({ page, size: 10, projectId: projectIdOf(project) })
+  // La columna Proyecto solo aporta algo si la persona ve más de uno y no ha filtrado por uno
+  const showProject = (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
+  const visibleColumns = useMemo(() => (showProject ? columns : columns.filter((column) => column.id !== 'project')), [showProject])
+  const hasProjects = (projects.data?.length ?? 0) > 0
 
   const generateButton = (
-    <Button onClick={() => setGenerating(true)}>
+    <Button onClick={() => setGenerating(true)} disabled={!hasProjects}>
       <Sparkles />
       Generar reporte
     </Button>
@@ -84,13 +93,24 @@ export function ReportsPage() {
       />
 
       <Card>
+        {(projects.data?.length ?? 0) > 1 && (
+          <div className="mb-4">
+            <ProjectFilter
+              value={project}
+              onChange={(value) => {
+                setProject(value)
+                setPage(0)
+              }}
+            />
+          </div>
+        )}
         {reports.isError ? (
           <ErrorState message={errorMessage(reports.error)} onRetry={() => reports.refetch()} />
         ) : (
           <>
             <DataTable
               caption="Reportes de avance"
-              columns={columns}
+              columns={visibleColumns}
               data={reports.data?.content ?? []}
               loading={reports.isPending}
               empty={
@@ -113,7 +133,7 @@ export function ReportsPage() {
         )}
       </Card>
 
-      <GenerateReportDialog open={generating} onOpenChange={setGenerating} />
+      <GenerateReportDialog open={generating} onOpenChange={setGenerating} defaultProjectId={projectIdOf(project)} />
     </>
   )
 }

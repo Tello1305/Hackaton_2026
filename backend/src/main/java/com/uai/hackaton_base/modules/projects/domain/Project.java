@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
@@ -32,7 +33,7 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "projects")
+@Table(name = "projects", indexes = @Index(name = "idx_projects_created_by", columnList = "created_by_id"))
 public class Project extends BaseEntity {
 
     @Column(nullable = false, unique = true, length = 150)
@@ -59,7 +60,9 @@ public class Project extends BaseEntity {
     @ManyToMany
     @JoinTable(name = "project_members",
             joinColumns = @JoinColumn(name = "project_id"),
-            inverseJoinColumns = @JoinColumn(name = "user_id"))
+            inverseJoinColumns = @JoinColumn(name = "user_id"),
+            // Para encontrar rápido los proyectos de una persona
+            indexes = @Index(name = "idx_project_members_user", columnList = "user_id"))
     private Set<User> members = new LinkedHashSet<>();
 
     public boolean isArchived() {

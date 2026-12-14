@@ -4,7 +4,7 @@
 -- Crea el esquema "bot" con vistas pensadas para leer desde n8n u otra herramienta externa:
 --   - Nombres y valores en español ("En progreso", "Alta"), listos para mostrar.
 --   - Fechas ya convertidas a hora de Lima.
---   - El código REQ-001 ya armado.
+--   - El código REQ-001 ya armado y el nombre del proyecto en cada fila.
 --   - Sin datos sensibles: no salen contraseñas, emails ni el contenido de los archivos.
 --
 -- También crea el usuario de base de datos "n8n_lector", que SOLO puede leer estas vistas:
@@ -31,7 +31,8 @@ set search_path = ''
 as $$ select date_trunc('second', momento at time zone 'America/Lima') $$;
 
 -- Las vistas se vuelven a crear enteras para poder cambiar sus columnas sin errores
-drop view if exists bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances, bot.requerimientos, bot.usuarios;
+drop view if exists bot.resumen_por_proyecto, bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances,
+    bot.requerimientos, bot.miembros, bot.proyectos, bot.usuarios;
 
 -- -------------------------------------------------------------------------------------
 -- bot.usuarios: para reconocer por su número de WhatsApp a quien escribe
@@ -47,12 +48,47 @@ from app.users u;
 comment on view bot.usuarios is 'Personas del sistema. telefono va como +51987654321. Solo deben atenderse las que tienen activo = true';
 
 -- -------------------------------------------------------------------------------------
+-- bot.proyectos: los proyectos, con cuántos miembros y requerimientos tienen
+-- -------------------------------------------------------------------------------------
+create view bot.proyectos as
+select
+    p.id,
+    p.name        as nombre,
+    p.client      as cliente,
+    p.description as descripcion,
+    case p.status when 'ACTIVE' then 'Activo' else 'Archivado' end as estado,
+    (select count(*) from app.project_members m where m.project_id = p.id) as miembros,
+    (select count(*) from app.requirements r where r.project_id = p.id)    as requerimientos
+from app.projects p;
+comment on view bot.proyectos is 'Proyectos. Cada requerimiento, avance, riesgo y reporte pertenece a uno';
+
+-- -------------------------------------------------------------------------------------
+-- bot.miembros: qué proyectos puede ver cada persona. Es la regla de acceso del sistema:
+-- la gerencia ve todos los proyectos; los demás, solo aquellos de los que son miembros.
+-- -------------------------------------------------------------------------------------
+create view bot.miembros as
+select p.id as proyecto_id, p.name as proyecto, u.id as usuario_id, u.name as nombre,
+       case u.role when 'SUPERVISOR' then 'Equipo técnico' else 'Cliente' end as rol,
+       u.phone as telefono, u.active as activo
+from app.project_members m
+join app.projects p on p.id = m.project_id
+join app.users u on u.id = m.user_id
+where u.role <> 'ADMIN'
+union all
+select p.id, p.name, u.id, u.name, 'Gerencia', u.phone, u.active
+from app.projects p
+cross join app.users u
+where u.role = 'ADMIN';
+comment on view bot.miembros is 'Una fila por persona y proyecto que puede ver. Úsala para responder a cada número de WhatsApp solo sobre sus proyectos';
+
+-- -------------------------------------------------------------------------------------
 -- bot.requerimientos: un requerimiento por fila, con su avance y sus riesgos abiertos
 -- -------------------------------------------------------------------------------------
 create view bot.requerimientos as
 select
     r.id,
     bot.codigo(r.id) as codigo,
+    project.name     as proyecto,
     r.title          as titulo,
     r.description    as descripcion,
     case r.priority when 'HIGH' then 'Alta' when 'MEDIUM' then 'Media' else 'Baja' end as prioridad,
@@ -65,9 +101,11 @@ select
     bot.hora_lima(r.updated_at) as ultima_actividad,
     bot.hora_lima(r.closed_at) as cerrado_el,
     closer.name      as cerrado_por,
-    r.closure_note   as nota_de_cierre
+    r.closure_note   as nota_de_cierre,
+    r.project_id     as proyecto_id
 from app.requirements r
 join app.users creator on creator.id = r.created_by_id
+left join app.projects project on project.id = r.project_id
 left join app.users closer on closer.id = r.closed_by_id;
 comment on view bot.requerimientos is 'Requerimientos del cliente. avance va de 0 a 100. Las fechas están en hora de Lima';
 
@@ -84,9 +122,12 @@ select
     p.description    as descripcion,
     author.name      as autor,
     (select count(*) from app.evidences e where e.progress_update_id = p.id) as evidencias,
-    r.id             as requerimiento_id
+    r.id             as requerimiento_id,
+    project.name     as proyecto,
+    r.project_id     as proyecto_id
 from app.progress_updates p
 join app.requirements r on r.id = p.requirement_id
+left join app.projects project on project.id = r.project_id
 join app.users author on author.id = p.author_id;
 comment on view bot.avances is 'Avances registrados. queda_en es el porcentaje en que quedó el requerimiento con ese avance';
 
@@ -120,9 +161,12 @@ select
     creator.name     as registrado_por,
     bot.hora_lima(k.created_at) as registrado,
     bot.hora_lima(k.mitigated_at) as mitigado_el,
-    (r.status = 'CLOSED') as requerimiento_cerrado
+    (r.status = 'CLOSED') as requerimiento_cerrado,
+    project.name     as proyecto,
+    r.project_id     as proyecto_id
 from app.risks k
 join app.requirements r on r.id = k.requirement_id
+left join app.projects project on project.id = r.project_id
 join app.users creator on creator.id = k.created_by_id;
 comment on view bot.riesgos is 'Riesgos. Los que necesitan atención son estado = Abierto con requerimiento_cerrado = false';
 
@@ -142,8 +186,11 @@ select
     d.closed_count        as cerrados,
     d.open_risks_count    as riesgos_abiertos,
     creator.name          as generado_por,
-    bot.hora_lima(d.created_at) as generado
+    bot.hora_lima(d.created_at) as generado,
+    project.name          as proyecto,
+    d.project_id          as proyecto_id
 from app.deploy_reports d
+left join app.projects project on project.id = d.project_id
 join app.users creator on creator.id = d.created_by_id;
 comment on view bot.reportes is 'Reportes de avance. desde vacío significa "desde el inicio del proyecto"';
 
@@ -162,7 +209,28 @@ select
       where k.status = 'OPEN' and q.status <> 'CLOSED')                    as riesgos_abiertos,
     bot.hora_lima(max(r.updated_at))                                       as ultima_actividad
 from app.requirements r;
-comment on view bot.resumen is 'Una fila: cuántos requerimientos hay en cada estado, avance promedio y riesgos abiertos';
+comment on view bot.resumen is 'Una fila con el total de TODOS los proyectos: requerimientos por estado, avance promedio y riesgos abiertos';
+
+-- -------------------------------------------------------------------------------------
+-- bot.resumen_por_proyecto: lo mismo, una fila por proyecto
+-- -------------------------------------------------------------------------------------
+create view bot.resumen_por_proyecto as
+select
+    p.id                                                                   as proyecto_id,
+    p.name                                                                 as proyecto,
+    p.client                                                               as cliente,
+    count(r.id)                                                            as total,
+    count(r.id) filter (where r.status = 'PENDING')                        as pendientes,
+    count(r.id) filter (where r.status = 'IN_PROGRESS')                    as en_progreso,
+    count(r.id) filter (where r.status = 'CLOSED')                         as cerrados,
+    coalesce(round(avg(r.progress) filter (where r.status <> 'CLOSED')), 0)::int as avance_promedio_de_los_abiertos,
+    (select count(*) from app.risks k join app.requirements q on q.id = k.requirement_id
+      where q.project_id = p.id and k.status = 'OPEN' and q.status <> 'CLOSED') as riesgos_abiertos,
+    bot.hora_lima(max(r.updated_at))                                       as ultima_actividad
+from app.projects p
+left join app.requirements r on r.project_id = p.id
+group by p.id, p.name, p.client;
+comment on view bot.resumen_por_proyecto is 'Una fila por proyecto: requerimientos por estado, avance promedio y riesgos abiertos';
 
 -- -------------------------------------------------------------------------------------
 -- Usuario de solo lectura para n8n

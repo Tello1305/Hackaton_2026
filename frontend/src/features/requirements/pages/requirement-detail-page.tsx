@@ -1,10 +1,12 @@
-import { ArrowLeft, CircleCheck, Lock, Pencil } from 'lucide-react'
+import { ArrowLeft, CircleCheck, Lock, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
+import { toast } from 'sonner'
 import { EmptyState } from '@/components/data/empty-state'
 import { ErrorState } from '@/components/data/error-state'
 import { Button } from '@/components/ui/button'
 import { Card, CardHeader } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Progress } from '@/components/ui/progress'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/features/auth/auth-context'
@@ -16,7 +18,7 @@ import { ProgressForm } from '../components/progress-form'
 import { RequirementFormDialog } from '../components/requirement-form-dialog'
 import { RiskPanel } from '../components/risk-panel'
 import { UpdateTimeline } from '../components/update-timeline'
-import { useRequirement } from '../hooks'
+import { useRequirement, useRequirementMutations } from '../hooks'
 
 /** Un requerimiento completo: su avance, el historial con evidencias, sus riesgos y su cierre. */
 export function RequirementDetailPage() {
@@ -25,6 +27,9 @@ export function RequirementDetailPage() {
   const requirement = useRequirement(id)
   const [editing, setEditing] = useState(false)
   const [closing, setClosing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const navigate = useNavigate()
+  const { remove } = useRequirementMutations()
 
   const backLink = (
     <Link to="/requerimientos" className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
@@ -62,6 +67,18 @@ export function RequirementDetailPage() {
   const isTeam = hasRole('ADMIN', 'SUPERVISOR')
   const canEdit = !isClosed && (isTeam || data.createdBy.id === user?.id)
   const canManage = !isClosed && isTeam
+  // Borrar es solo para la gerencia, también si el requerimiento ya está cerrado
+  const canDelete = hasRole('ADMIN')
+
+  const confirmDelete = async () => {
+    try {
+      await remove.mutateAsync(data.id)
+      toast.success(`Requerimiento ${data.code} eliminado`)
+      navigate('/requerimientos')
+    } catch (error) {
+      toast.error(errorMessage(error))
+    }
+  }
 
   return (
     <>
@@ -69,7 +86,10 @@ export function RequirementDetailPage() {
 
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 lg:pr-72">
         <div className="min-w-0">
-          <p className="tabular text-sm text-muted">{data.code}</p>
+          <p className="text-sm text-muted">
+            <span className="tabular">{data.code}</span>
+            {data.project && ` · ${data.project.name}`}
+          </p>
           <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">{data.title}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <StatusBadge status={data.status} />
@@ -79,7 +99,7 @@ export function RequirementDetailPage() {
             </span>
           </div>
         </div>
-        {(canEdit || canManage) && (
+        {(canEdit || canManage || canDelete) && (
           <div className="flex flex-wrap gap-2">
             {canEdit && (
               <Button variant="secondary" onClick={() => setEditing(true)}>
@@ -91,6 +111,12 @@ export function RequirementDetailPage() {
               <Button onClick={() => setClosing(true)}>
                 <CircleCheck />
                 Cerrar requerimiento
+              </Button>
+            )}
+            {canDelete && (
+              <Button variant="ghost" onClick={() => setDeleting(true)}>
+                <Trash2 />
+                Eliminar
               </Button>
             )}
           </div>
@@ -152,6 +178,16 @@ export function RequirementDetailPage() {
 
       <RequirementFormDialog open={editing} onOpenChange={setEditing} requirement={data} />
       <CloseDialog open={closing} onOpenChange={setClosing} requirement={data} />
+      <ConfirmDialog
+        open={deleting}
+        onOpenChange={setDeleting}
+        title={`Eliminar ${data.code}`}
+        description={`Se borrará "${data.title}" con sus ${data.updates.length} ${data.updates.length === 1 ? 'avance' : 'avances'}, sus evidencias y sus ${data.risks.length} ${data.risks.length === 1 ? 'riesgo' : 'riesgos'}. Esta acción no se puede deshacer.`}
+        confirmLabel="Eliminar"
+        destructive
+        loading={remove.isPending}
+        onConfirm={confirmDelete}
+      />
     </>
   )
 }

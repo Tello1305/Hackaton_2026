@@ -43,11 +43,24 @@ export function useProgressFeed(filters: FeedFilters) {
 /** Acciones sobre requerimientos. Al terminar cualquiera, las listas y el detalle se refrescan. */
 export function useRequirementMutations() {
   const queryClient = useQueryClient()
-  const refresh = () => queryClient.invalidateQueries({ queryKey: KEY })
+  // Las cifras de cada proyecto también cambian con cada avance, riesgo o cierre
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: KEY })
+    queryClient.invalidateQueries({ queryKey: ['projects', 'overviews'] })
+  }
   return {
     create: useMutation({ mutationFn: (input: RequirementInput) => requirementsApi.create(input), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, input }: { id: number; input: RequirementInput }) => requirementsApi.update(id, input), onSuccess: refresh }),
     close: useMutation({ mutationFn: ({ id, note }: { id: number; note: string }) => requirementsApi.close(id, note), onSuccess: refresh }),
+    // Al borrar se refrescan las listas, pero no el detalle: el requerimiento borrado ya no existe
+    remove: useMutation({
+      mutationFn: (id: number) => requirementsApi.remove(id),
+      onSuccess: () => {
+        queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] })
+        queryClient.invalidateQueries({ queryKey: [...KEY, 'feed'] })
+        queryClient.invalidateQueries({ queryKey: ['projects'] })
+      },
+    }),
     addProgress: useMutation({ mutationFn: ({ id, input }: { id: number; input: ProgressInput }) => requirementsApi.addProgress(id, input), onSuccess: refresh }),
     addRisk: useMutation({ mutationFn: ({ id, input }: { id: number; input: RiskInput }) => requirementsApi.addRisk(id, input), onSuccess: refresh }),
     mitigateRisk: useMutation({ mutationFn: ({ riskId, mitigation }: { riskId: number; mitigation: string }) => requirementsApi.mitigateRisk(riskId, mitigation), onSuccess: refresh }),

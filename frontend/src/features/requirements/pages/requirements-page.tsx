@@ -1,7 +1,7 @@
 import type { ColumnDef } from '@tanstack/react-table'
 import { ClipboardList, Plus, SearchX, ShieldAlert } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DataTable } from '@/components/data/data-table'
 import { EmptyState } from '@/components/data/empty-state'
 import { ErrorState } from '@/components/data/error-state'
@@ -12,6 +12,8 @@ import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
 import { Progress } from '@/components/ui/progress'
 import { Select } from '@/components/ui/select'
+import { ALL_PROJECTS, ProjectFilter, projectIdOf } from '@/features/projects/components/project-select'
+import { useProjects } from '@/features/projects/hooks'
 import { errorMessage } from '@/lib/api-error'
 import { formatRelative } from '@/lib/format'
 import { PriorityBadge, StatusBadge } from '../components/badges'
@@ -36,6 +38,7 @@ const columns: ColumnDef<Requirement>[] = [
       </Link>
     ),
   },
+  { id: 'project', header: 'Proyecto', enableSorting: false, cell: ({ row }) => <span className="text-muted">{row.original.project?.name ?? 'Sin proyecto'}</span> },
   { header: 'Prioridad', accessorKey: 'priority', enableSorting: false, cell: ({ row }) => <PriorityBadge priority={row.original.priority} /> },
   { header: 'Estado', accessorKey: 'status', enableSorting: false, cell: ({ row }) => <StatusBadge status={row.original.status} /> },
   {
@@ -67,6 +70,10 @@ const columns: ColumnDef<Requirement>[] = [
 /** Lista de requerimientos con búsqueda, filtros por estado, prioridad y fechas, y exportación a Excel. */
 export function RequirementsPage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const projects = useProjects()
+  // Desde la pantalla Proyectos se llega con ?proyecto=ID: la lista arranca filtrada por ese proyecto
+  const [project, setProject] = useState(searchParams.get('proyecto') ?? ALL_PROJECTS)
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState(ALL)
   const [priority, setPriority] = useState(ALL)
@@ -82,17 +89,24 @@ export function RequirementsPage() {
       priority: priority === ALL ? undefined : (priority as Priority),
       from: dates.from || undefined,
       to: dates.to || undefined,
+      projectId: projectIdOf(project),
     }),
-    [search, status, priority, dates],
+    [search, status, priority, dates, project],
   )
+  // La columna Proyecto solo aporta algo si la persona ve más de uno y no ha filtrado por uno
+  const showProject = (projects.data?.length ?? 0) > 1 && project === ALL_PROJECTS
+  const visibleColumns = useMemo(() => (showProject ? columns : columns.filter((column) => column.id !== 'project')), [showProject])
+  const activeProjects = projects.data?.filter((item) => item.status === 'ACTIVE') ?? []
+  const canCreate = activeProjects.length > 0
   const requirements = useRequirements({ ...filters, page, size: 10 })
 
-  const hasFilters = search !== '' || status !== ALL || priority !== ALL || dates.from !== '' || dates.to !== ''
+  const hasFilters = search !== '' || status !== ALL || priority !== ALL || dates.from !== '' || dates.to !== '' || project !== ALL_PROJECTS
   const clearFilters = () => {
     setSearch('')
     setStatus(ALL)
     setPriority(ALL)
     setDates({ from: '', to: '' })
+    setProject(ALL_PROJECTS)
     setPage(0)
   }
   // Al cambiar un filtro se vuelve a la primera página
@@ -109,7 +123,7 @@ export function RequirementsPage() {
         actions={
           <>
             <ExportButton filters={filters} />
-            <Button onClick={() => setFormOpen(true)}>
+            <Button onClick={() => setFormOpen(true)} disabled={!canCreate}>
               <Plus />
               Nuevo requerimiento
             </Button>
@@ -119,6 +133,7 @@ export function RequirementsPage() {
 
       <Card>
         <div className="mb-4 flex flex-wrap items-center gap-3">
+          <ProjectFilter value={project} onChange={filterBy(setProject)} />
           <SearchInput value={search} onChange={filterBy(setSearch)} placeholder="Buscar por título o código" label="Buscar requerimientos" className="w-full sm:w-72" />
           <Select appearance="pill" aria-label="Filtrar por estado" options={statusOptions} value={status} onValueChange={filterBy(setStatus)} className="w-44" />
           <Select appearance="pill" aria-label="Filtrar por prioridad" options={priorityOptions} value={priority} onValueChange={filterBy(setPriority)} className="w-52" />
@@ -137,7 +152,7 @@ export function RequirementsPage() {
           <>
             <DataTable
               caption="Requerimientos"
-              columns={columns}
+              columns={visibleColumns}
               data={requirements.data?.content ?? []}
               loading={requirements.isPending}
               empty={
@@ -152,12 +167,18 @@ export function RequirementsPage() {
                       </Button>
                     }
                   />
+                ) : projects.data?.length === 0 ? (
+                  <EmptyState
+                    icon={ClipboardList}
+                    title="Todavía no participas en ningún proyecto"
+                    description="Los requerimientos se registran dentro de un proyecto. Pide a la gerencia que te añada al tuyo, o crea uno en la pantalla Proyectos si eres de la gerencia."
+                  />
                 ) : (
                   <EmptyState
                     icon={ClipboardList}
                     title="Todavía no hay requerimientos"
                     description="Registra el primero: aquí se verá su avance, sus riesgos y su cierre."
-                    action={<Button onClick={() => setFormOpen(true)}>Nuevo requerimiento</Button>}
+                    action={canCreate ? <Button onClick={() => setFormOpen(true)}>Nuevo requerimiento</Button> : undefined}
                   />
                 )
               }
@@ -174,7 +195,12 @@ export function RequirementsPage() {
         )}
       </Card>
 
-      <RequirementFormDialog open={formOpen} onOpenChange={setFormOpen} onCreated={(created) => navigate(`/requerimientos/${created.id}`)} />
+      <RequirementFormDialog
+        open={formOpen}
+        onOpenChange={setFormOpen}
+        defaultProjectId={projectIdOf(project)}
+        onCreated={(created) => navigate(`/requerimientos/${created.id}`)}
+      />
     </>
   )
 }

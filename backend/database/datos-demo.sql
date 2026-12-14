@@ -1,23 +1,25 @@
 -- =====================================================================================
 -- DATOS DE DEMO
 -- =====================================================================================
--- Carga un proyecto de ejemplo para enseñar el sistema: 6 requerimientos en distintos estados,
--- 10 avances (tres con una captura de pantalla), 3 riesgos, un cierre y un reporte de avance.
+-- Carga un proyecto de ejemplo, "BOSS" para el cliente IBR, para enseñar el sistema:
+-- 6 requerimientos en distintos estados, 10 avances (tres con una captura de pantalla),
+-- 3 riesgos, un cierre y un reporte de avance.
 --
 -- Qué conviene saber:
---   - Solo se carga si todavía NO hay ningún requerimiento. Si ya hay, no hace nada.
+--   - Solo se carga si todavía NO existe un proyecto llamado "BOSS". Si ya existe, no hace nada.
+--     No toca los proyectos ni los requerimientos que ya haya.
 --   - Las fechas se calculan hacia atrás desde el momento en que lo ejecutas: la demo siempre
 --     parece reciente. Quedan avances posteriores al reporte, para generar uno nuevo en vivo.
---   - Crea dos cuentas, una de cliente y una del equipo técnico, SIN contraseña válida:
+--   - Crea dos cuentas, una de cliente y una del equipo técnico, miembros del proyecto, SIN contraseña válida:
 --     nadie puede entrar con ellas hasta que un administrador les ponga una desde la pantalla
 --     Usuarios ("Cambiar contraseña"). Tampoco tienen número de WhatsApp.
 --   - Los nombres de personas y los requerimientos son inventados.
 --
--- Para borrar TODOS los requerimientos, avances, riesgos y reportes (los de demo y los reales)
--- y volver a empezar, ejecuta primero esta línea. Las cuentas de usuario no se borran.
+-- Para borrar TODOS los proyectos, requerimientos, avances, riesgos y reportes (los de demo y los
+-- reales) y volver a empezar, ejecuta primero esta línea. Las cuentas de usuario no se borran.
 --
 --     truncate app.deploy_reports, app.evidence_contents, app.evidences, app.progress_updates,
---              app.risks, app.requirements restart identity cascade;
+--              app.risks, app.requirements, app.project_members, app.projects restart identity cascade;
 -- =====================================================================================
 
 do $demo$
@@ -25,6 +27,8 @@ declare
     ahora     timestamptz := date_trunc('second', now());
     cliente   bigint;
     tecnico   bigint;
+    creador   bigint;
+    boss      bigint;
     ventas    bigint;
     stock     bigint;
     caja      bigint;
@@ -35,8 +39,8 @@ declare
     archivo   uuid;
     corte     timestamptz;
 begin
-    if exists (select 1 from app.requirements) then
-        raise notice 'Ya hay requerimientos registrados: no se cargó ningún dato de demo.';
+    if exists (select 1 from app.projects where lower(name) = 'boss') then
+        raise notice 'Ya existe un proyecto llamado BOSS: no se cargó ningún dato de demo.';
         return;
     end if;
 
@@ -50,42 +54,51 @@ begin
     select id into cliente from app.users where email = 'cliente.demo@example.com';
     select id into tecnico from app.users where email = 'tecnico.demo@example.com';
 
+    -- ----------------------------------------------------------------- Proyecto
+    -- Lo crea un usuario de la gerencia si existe; si no, el técnico de demo.
+    select coalesce((select id from app.users where role = 'ADMIN' order by id limit 1), tecnico) into creador;
+    insert into app.projects (name, client, description, status, created_by_id, created_at, updated_at)
+    values ('BOSS', 'IBR', 'Back Office Smart System: ventas, stock y caja de las tiendas de IBR.',
+            'ACTIVE', creador, ahora - interval '15 days', ahora - interval '15 days')
+    returning id into boss;
+    insert into app.project_members (project_id, user_id) values (boss, cliente), (boss, tecnico);
+
     -- ----------------------------------------------------------------- Requerimientos
     -- El porcentaje, el estado y la última actividad coinciden con sus avances de más abajo.
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at)
-    values ('Reporte de ventas por tienda',
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at)
+    values (boss, 'Reporte de ventas por tienda',
             E'Ver las ventas del día por tienda y por vendedor.\nDebe poder filtrarse por fecha y exportarse.',
             'HIGH', 'IN_PROGRESS', 75, cliente, ahora - interval '14 days', ahora - interval '1 day')
     returning id into ventas;
 
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at,
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at,
                                   closed_at, closed_by_id, closure_note)
-    values ('Alertas de stock mínimo',
+    values (boss, 'Alertas de stock mínimo',
             'Avisar cuando un producto baja de su stock mínimo, por tienda.',
             'MEDIUM', 'CLOSED', 100, cliente, ahora - interval '14 days' + interval '20 minutes', ahora - interval '7 days',
             ahora - interval '7 days', tecnico, 'IBR validó las alertas en producción con las tres tiendas piloto.')
     returning id into stock;
 
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at)
-    values ('Cierre de caja diario',
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at)
+    values (boss, 'Cierre de caja diario',
             'Cuadre automático de cada caja al final del día, con el detalle de diferencias.',
             'HIGH', 'IN_PROGRESS', 40, cliente, ahora - interval '10 days', ahora - interval '2 days')
     returning id into caja;
 
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at)
-    values ('Conciliación bancaria automática',
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at)
+    values (boss, 'Conciliación bancaria automática',
             'Cruzar los depósitos del banco con las ventas registradas y señalar lo que no cuadra.',
             'MEDIUM', 'IN_PROGRESS', 20, cliente, ahora - interval '13 days', ahora - interval '12 days')
     returning id into bancos;
 
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at)
-    values ('Panel de indicadores para gerencia',
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at)
+    values (boss, 'Panel de indicadores para gerencia',
             'Una pantalla con las ventas, el margen y el stock crítico de la semana.',
             'MEDIUM', 'IN_PROGRESS', 60, cliente, ahora - interval '9 days', ahora - interval '3 hours')
     returning id into panel;
 
-    insert into app.requirements (title, description, priority, status, progress, created_by_id, created_at, updated_at)
-    values ('Exportación de comprobantes a PDF',
+    insert into app.requirements (project_id, title, description, priority, status, progress, created_by_id, created_at, updated_at)
+    values (boss, 'Exportación de comprobantes a PDF',
             'Descargar boletas y facturas en PDF desde la consulta de ventas.',
             'LOW', 'PENDING', 0, cliente, ahora - interval '2 days 20 hours', ahora - interval '2 days 20 hours')
     returning id into pdf;
@@ -142,29 +155,30 @@ begin
     -- ----------------------------------------------------------------- Reporte de avance
     -- Cubre desde el inicio hasta hace tres días. Sus cifras se calculan con los datos de arriba.
     corte := ahora - interval '3 days';
-    insert into app.deploy_reports (name, period_start, period_end, summary, ai_generated,
+    insert into app.deploy_reports (project_id, name, period_start, period_end, summary, ai_generated,
                                     updates_count, requirements_count, closed_count, open_risks_count,
                                     created_by_id, created_at, updated_at)
-    select 'Despliegue 1.4', null, corte,
+    select boss, 'Despliegue 1.4', null, corte,
            format(E'En este periodo se registraron %s avances en %s requerimientos. Se cerró 1 requerimiento. Se registraron %s requerimientos nuevos. Queda 1 riesgo abierto.\n%s',
-                  (select count(*) from app.progress_updates where created_at < corte),
-                  (select count(distinct requirement_id) from app.progress_updates where created_at < corte),
-                  (select count(*) from app.requirements where created_at < corte),
+                  (select count(*) from app.progress_updates p join app.requirements r on r.id = p.requirement_id where r.project_id = boss and p.created_at < corte),
+                  (select count(distinct p.requirement_id) from app.progress_updates p join app.requirements r on r.id = p.requirement_id where r.project_id = boss and p.created_at < corte),
+                  (select count(*) from app.requirements where project_id = boss and created_at < corte),
                   (select string_agg(format('- REQ-%s %s: pasó de 0%% a %s%%', lpad(r.id::text, 3, '0'), r.title,
                                             (select p.percent from app.progress_updates p
                                               where p.requirement_id = r.id and p.created_at < corte
                                               order by p.created_at desc, p.id desc limit 1)), E'\n' order by r.id)
                      from app.requirements r
-                    where exists (select 1 from app.progress_updates p where p.requirement_id = r.id and p.created_at < corte))),
+                    where r.project_id = boss
+                      and exists (select 1 from app.progress_updates p where p.requirement_id = r.id and p.created_at < corte))),
            false,
-           (select count(*) from app.progress_updates where created_at < corte),
-           (select count(distinct requirement_id) from app.progress_updates where created_at < corte),
-           (select count(*) from app.requirements where closed_at < corte),
+           (select count(*) from app.progress_updates p join app.requirements r on r.id = p.requirement_id where r.project_id = boss and p.created_at < corte),
+           (select count(distinct p.requirement_id) from app.progress_updates p join app.requirements r on r.id = p.requirement_id where r.project_id = boss and p.created_at < corte),
+           (select count(*) from app.requirements where project_id = boss and closed_at < corte),
            (select count(*) from app.risks k join app.requirements q on q.id = k.requirement_id
-             where k.created_at < corte and (k.mitigated_at is null or k.mitigated_at >= corte)
+             where q.project_id = boss and k.created_at < corte and (k.mitigated_at is null or k.mitigated_at >= corte)
                and (q.closed_at is null or q.closed_at >= corte)),
            tecnico, corte, corte;
 
-    raise notice 'Datos de demo cargados: 6 requerimientos, 10 avances, 3 riesgos y 1 reporte.';
+    raise notice 'Datos de demo cargados: proyecto BOSS con 6 requerimientos, 10 avances, 3 riesgos y 1 reporte.';
 end
 $demo$;

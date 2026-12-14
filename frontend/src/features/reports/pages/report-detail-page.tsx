@@ -95,6 +95,7 @@ export function ReportDetailPage() {
   const excelRange = {
     from: data.periodStart ? format(new Date(data.periodStart), 'yyyy-MM-dd') : undefined,
     to: format(new Date(data.periodEnd), 'yyyy-MM-dd'),
+    projectId: data.project?.id,
   }
 
   const figures = [
@@ -110,6 +111,12 @@ export function ReportDetailPage() {
 
       <header className="mb-6 flex flex-wrap items-start justify-between gap-x-6 gap-y-4 lg:pr-72 print:pr-0">
         <div className="min-w-0">
+          {data.project && (
+            <p className="text-sm text-muted">
+              {data.project.name}
+              {data.project.client && ` · Cliente: ${data.project.client}`}
+            </p>
+          )}
           <h1 className="font-display text-3xl leading-tight font-semibold tracking-tight">{data.name}</h1>
           <p className="mt-2">{formatPeriod(data.periodStart, data.periodEnd)}</p>
           <p className="mt-1 text-sm text-muted">
