@@ -47,8 +47,9 @@ export const router = createBrowserRouter([
           {
             element: <AppLayout />,
             children: [
-              // Inicio: la lista de requerimientos. Con varios proyectos (config/app.ts), la pantalla de proyectos.
-              { path: '/', element: <Navigate to={MULTI_PROJECT ? '/proyectos' : '/requerimientos'} replace /> },
+              // Inicio: el tablero, distinto para cada rol
+              { path: '/', element: <Navigate to="/inicio" replace /> },
+              { path: '/inicio', element: <DashboardPage /> },
               { path: '/proyectos', element: MULTI_PROJECT ? <ProjectsPage /> : <Navigate to="/requerimientos" replace /> },
               { path: '/requerimientos', element: <RequirementsPage /> },
               { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
@@ -62,7 +63,7 @@ export const router = createBrowserRouter([
                 ],
               },
               // Pantallas de ejemplo (no están en el menú)
-              { path: '/panel', element: <DashboardPage /> },
+              { path: '/panel', element: <Navigate to="/inicio" replace /> },
               { path: '/items', element: <ItemsPage /> },
               { path: '/asistente', element: <AssistantPage /> },
               { path: '/perfil', element: <ProfilePage /> },

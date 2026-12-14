@@ -1,106 +1,100 @@
-import { Briefcase, ChartNoAxesColumn, Clock, UsersRound } from 'lucide-react'
+import { ClipboardList, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { DonutChart } from '@/components/charts/donut-chart'
-import { DotMatrixChart } from '@/components/charts/dot-matrix-chart'
-import { GaugeChart } from '@/components/charts/gauge-chart'
-import { TrendChart } from '@/components/charts/trend-chart'
-import { StatCard } from '@/components/data/stat-card'
+import { Link } from 'react-router'
+import { EmptyState } from '@/components/data/empty-state'
+import { ErrorState } from '@/components/data/error-state'
 import { PageHeader } from '@/components/layout/page-header'
-import { Badge } from '@/components/ui/badge'
-import { Card, CardHeader } from '@/components/ui/card'
-import { Select } from '@/components/ui/select'
-import { ProjectSummary } from '../components/project-summary'
-import { TodayTasks } from '../components/today-tasks'
-import { hoursByArea, monthlyActivity, progressSummary, workload } from '../data/demo-data'
-
-const periodOptions = [
-  { value: '30', label: 'Últimos 30 días' },
-  { value: '90', label: 'Últimos 3 meses' },
-  { value: '365', label: 'Último año' },
-]
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
+import { useAuth } from '@/features/auth/auth-context'
+import { errorMessage } from '@/lib/api-error'
+import { RequirementFormDialog } from '@/features/requirements/components/requirement-form-dialog'
+import { useDashboard } from '../hooks'
+import { ClientDashboard } from '../views/client-dashboard'
+import { ManagementDashboard } from '../views/management-dashboard'
+import { TeamDashboard } from '../views/team-dashboard'
 
 /**
- * PANEL PRINCIPAL
- * Hoy muestra datos de ejemplo (features/dashboard/data/demo-data.ts).
- * Cada bloque es un componente independiente: se puede quitar, mover o conectar a datos reales por separado.
+ * Inicio: un tablero distinto para cada rol, con los mismos datos de fondo.
+ *  - Gerencia: indicadores para decidir (estado, riesgos, tiempos, carga del equipo).
+ *  - Equipo técnico: lo que hay que atender ahora.
+ *  - Cliente: cómo va lo que pidió y qué espera su respuesta.
  */
 export function DashboardPage() {
-  const [period, setPeriod] = useState('30')
+  const { user, hasRole } = useAuth()
+  const dashboard = useDashboard()
+  const [formOpen, setFormOpen] = useState(false)
+  const isClient = hasRole('USER')
+  const firstName = user?.name.split(' ')[0] ?? ''
+
+  const header = hasRole('ADMIN')
+    ? { title: 'Inicio', description: 'Cómo va BOSS hoy, qué necesita una decisión y cuánto tarda cada entrega.' }
+    : isClient
+      ? { title: `Hola, ${firstName}`, description: 'Así va lo que pediste.' }
+      : { title: `Hola, ${firstName}`, description: 'Lo que hay por atender y cómo va el trabajo.' }
+
+  const newRequirement = (
+    <Button onClick={() => setFormOpen(true)}>
+      <Plus />
+      Nuevo requerimiento
+    </Button>
+  )
 
   return (
     <>
       <PageHeader
-        title="Panel"
-        description="Resumen general de la operación."
+        title={header.title}
+        description={header.description}
         actions={
-          <>
-            <Badge tone="warning">Datos de ejemplo</Badge>
-            <Select appearance="pill" aria-label="Periodo" options={periodOptions} value={period} onValueChange={setPeriod} />
-          </>
+          isClient ? (
+            newRequirement
+          ) : (
+            <Button asChild variant="secondary">
+              <Link to="/requerimientos">
+                <ClipboardList />
+                Ver requerimientos
+              </Link>
+            </Button>
+          )
         }
       />
 
-      <div className="grid grid-cols-1 gap-5">
-        {/* Indicadores */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard label="Ingresos totales" value="S/ 53,009" icon={ChartNoAxesColumn} tone="violet" delta={{ direction: 'up', text: '12 % más que el mes pasado', isGood: true }} />
-          <StatCard label="Proyectos" value="95" suffix="/ 100" icon={Briefcase} tone="brand" delta={{ direction: 'down', text: '10 % menos que el mes pasado', isGood: false }} />
-          <StatCard label="Horas registradas" value="1,022" suffix="/ 1,300 h" icon={Clock} tone="info" delta={{ direction: 'up', text: '8 % más que el mes pasado', isGood: true }} />
-          <StatCard label="Personas asignadas" value="101" suffix="/ 120" icon={UsersRound} tone="warning" delta={{ direction: 'up', text: '2 % más que el mes pasado', isGood: true }} />
+      {dashboard.isPending ? (
+        <div className="grid gap-5">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-36 w-full rounded-card" />
+            ))}
+          </div>
+          <Skeleton className="h-64 w-full rounded-card" />
         </div>
+      ) : dashboard.isError ? (
+        <Card>
+          <ErrorState message={errorMessage(dashboard.error)} onRetry={() => dashboard.refetch()} />
+        </Card>
+      ) : dashboard.data.total === 0 ? (
+        <Card>
+          <EmptyState
+            icon={ClipboardList}
+            title={isClient ? 'Todavía no tienes requerimientos' : 'Todavía no hay requerimientos'}
+            description={
+              isClient
+                ? 'Registra el primero: aquí verás cómo avanza, con sus evidencias, y cuándo espera tu conformidad.'
+                : 'Cuando se registre el primero, aquí aparecerán los indicadores.'
+            }
+            action={newRequirement}
+          />
+        </Card>
+      ) : hasRole('ADMIN') ? (
+        <ManagementDashboard data={dashboard.data} />
+      ) : isClient ? (
+        <ClientDashboard data={dashboard.data} />
+      ) : (
+        <TeamDashboard data={dashboard.data} />
+      )}
 
-        {/* Tabla + medidor */}
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-          <ProjectSummary />
-          <Card className="flex flex-col">
-            <CardHeader title="Avance general" />
-            <div className="my-auto">
-            <GaugeChart
-              value={progressSummary.completedPercent}
-              label="Completado"
-              segments={[
-                { label: 'Completados', value: progressSummary.completed, color: 'var(--color-success)' },
-                { label: 'Retrasados', value: progressSummary.delayed, color: '#e0a100' },
-                { label: 'En curso', value: progressSummary.ongoing, color: 'var(--color-brand)' },
-              ]}
-            />
-            </div>
-          </Card>
-        </div>
-
-        {/* Tareas + carga de trabajo */}
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-          <TodayTasks />
-          <Card className="flex flex-col">
-            <CardHeader title="Carga por persona" description="Proyectos asignados a cada integrante" />
-            <div className="mt-auto">
-              <DotMatrixChart data={workload} unit={['proyecto', 'proyectos']} />
-            </div>
-          </Card>
-        </div>
-
-        {/* Gráficos */}
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)]">
-          <Card>
-            <CardHeader title="Actividad mensual" description="Tareas creadas y cerradas en los últimos seis meses" />
-            <TrendChart
-              data={monthlyActivity}
-              xKey="month"
-              kind="line"
-              series={[
-                { key: 'created', label: 'Creadas' },
-                { key: 'closed', label: 'Cerradas' },
-              ]}
-            />
-          </Card>
-          <Card className="flex flex-col">
-            <CardHeader title="Horas por área" />
-            <div className="my-auto">
-              <DonutChart data={hoursByArea} centerLabel="Horas" height={170} />
-            </div>
-          </Card>
-        </div>
-      </div>
+      <RequirementFormDialog open={formOpen} onOpenChange={setFormOpen} />
     </>
   )
 }

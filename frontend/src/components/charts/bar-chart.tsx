@@ -15,15 +15,17 @@ interface BarChartProps<T extends object> {
   horizontal?: boolean
   height?: number
   valueFormatter?: (value: number) => string
+  /** Para conteos (avances, personas...): el eje de valores solo muestra números enteros. */
+  wholeNumbers?: boolean
 }
 
 /**
  * Comparación entre categorías.
  *   <BarChart data={porArea} categoryKey="area" series={[{ key: 'total', label: 'Total' }]} />
  */
-export function BarChart<T extends object>({ data, categoryKey, series, stacked, horizontal, height = 260, valueFormatter = formatNumber }: BarChartProps<T>) {
+export function BarChart<T extends object>({ data, categoryKey, series, stacked, horizontal, height = 260, valueFormatter = formatNumber, wholeNumbers }: BarChartProps<T>) {
   const categoryAxis = { dataKey: categoryKey as string, tick: AXIS_TICK, tickLine: false, axisLine: { stroke: GRID_STROKE }, tickMargin: 8 }
-  const valueAxis = { tick: AXIS_TICK, tickLine: false, axisLine: false, tickFormatter: formatCompact }
+  const valueAxis = { tick: AXIS_TICK, tickLine: false, axisLine: false, tickFormatter: formatCompact, allowDecimals: !wholeNumbers }
   return (
     <figure>
       {series.length > 1 && (

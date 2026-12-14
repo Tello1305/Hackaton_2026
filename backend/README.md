@@ -55,6 +55,7 @@ pedir algo de otro proyecto devuelve 403.
 | POST   | `/api/projects` | Crear `{name, client?, description?, memberIds?}` (ADMIN) |
 | PUT    | `/api/projects/{id}` | Editar `{name, client?, description?, memberIds?, archived?}` (ADMIN) |
 | GET    | `/api/requirements?projectId=&search=&status=&priority=&awaitingApproval=&from=&to=&page=0&size=10` | Lista paginada de requerimientos de los proyectos visibles. `awaitingApproval=true` deja solo los cerrados que esperan la conformidad del cliente. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
+| GET    | `/api/dashboard` | Indicadores del tablero de inicio, calculados con lo que la persona puede ver: totales por estado, avance promedio, riesgos, tiempos de cierre y de conformidad, actividad por día, trabajo del equipo y lo que necesita atención |
 | GET    | `/api/requirements/overview?projectId=` | Cifras de un proyecto, o de todos los visibles sumados: totales por estado, avance promedio y riesgos abiertos |
 | GET    | `/api/requirements/overview/projects` | Las mismas cifras, una fila por proyecto visible |
 | GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre. Un cliente (USER) solo ve los que registró; en la lista, el seguimiento, el resumen y el Excel pasa lo mismo |
