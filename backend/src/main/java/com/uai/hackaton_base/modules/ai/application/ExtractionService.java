@@ -21,6 +21,8 @@ public class ExtractionService {
     private static final Set<String> SUPPORTED_TYPES = Set.of(
             "image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf");
 
+    private static final long MAX_FILE_BYTES = 10L * 1024 * 1024;
+
     private final ChatClient chatClient;
     private final AiSettings aiSettings;
 
@@ -41,6 +43,9 @@ public class ExtractionService {
         String contentType = file.getContentType();
         if (contentType == null || !SUPPORTED_TYPES.contains(contentType)) {
             throw new BadRequestException("Formato no soportado. Usa una imagen (PNG, JPG, WEBP, GIF) o un PDF");
+        }
+        if (file.getSize() > MAX_FILE_BYTES) {
+            throw new BadRequestException("El archivo supera el máximo de 10 MB");
         }
         aiSettings.requireConfigured();
         try {

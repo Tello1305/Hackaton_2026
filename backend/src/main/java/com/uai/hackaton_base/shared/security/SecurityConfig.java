@@ -42,6 +42,8 @@ public class SecurityConfig {
             "/api/health",
             "/api/auth/register",
             "/api/auth/login",
+            // Imágenes y videos de evidencia: el navegador los pide sin token; los protege su id aleatorio
+            "/api/files/**",
             "/h2-console/**",
             "/error"
     };
