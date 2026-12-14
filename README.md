@@ -185,8 +185,9 @@ Es la respuesta al problema central del reto: el reporte que hoy tarda de 1 a 4 
   Las cifras y el detalle nunca salen de la IA.
 - Si la IA no está configurada o no responde en 60 segundos, el reporte se genera igual con un resumen automático,
   y después se puede pulsar "Redactar con IA".
-- El cliente lo consulta en la misma pantalla. Se puede copiar como texto (correo, WhatsApp), imprimir o guardar como PDF,
-  y bajar el Excel de esas fechas.
+- El reporte es para el equipo: resume todos los requerimientos del proyecto, y un cliente solo ve los suyos. Para
+  enviárselo al cliente se copia como texto (correo, WhatsApp), se imprime o se guarda como PDF; también se puede
+  bajar el Excel de esas fechas.
 - Un reporte guardado no cambia aunque el proyecto siga: se arma con el historial, que nunca se modifica.
 
 Las instrucciones de redacción de la IA están en `backend/src/main/resources/prompts/reporte.txt`.
@@ -197,8 +198,9 @@ Un proyecto es el sistema que se construye para un cliente (por ejemplo, BOSS pa
 y sus reportes, y tiene **miembros**: las personas que pueden verlo.
 
 - **Quién ve qué:** la gerencia ve todos los proyectos. El equipo técnico y los clientes ven solo los proyectos de los
-  que son miembros, y dentro de ellos todo: requerimientos, avances, riesgos y reportes. Lo de otros proyectos no
-  aparece en las listas, ni en el Excel, ni en el asistente, y abrirlo por su dirección devuelve "acceso denegado".
+  que son miembros: el equipo, todo lo que hay dentro; un cliente, solo los requerimientos que registró (ver [Roles](#roles)).
+  Lo de otros proyectos no aparece en las listas, ni en el Excel, ni en el asistente, y abrirlo por su dirección
+  devuelve "acceso denegado".
 - **Quién los gestiona:** la gerencia los crea, los edita, elige sus miembros y los archiva, desde la pantalla Proyectos
   (oculta mientras el sistema se use con un solo proyecto; ver más abajo).
 - **Un proyecto archivado** se sigue pudiendo consultar, pero ya no admite requerimientos nuevos.
@@ -216,11 +218,18 @@ La regla de acceso está en un solo sitio: `modules/projects/application/Project
 
 ## Roles
 
+**Quién ve qué:** la gerencia y el equipo técnico ven **todos** los requerimientos. Un cliente ve **solo los que
+registró él**, con sus avances, evidencias, riesgos y conformidad; lo de otros clientes no aparece en la lista, ni en
+el seguimiento, ni en el Excel, ni en el asistente, ni en el bot de WhatsApp, y abrirlo por su dirección devuelve
+"acceso denegado". La regla está en un solo sitio: `modules/requirements/application/RequirementAccess.java`.
+
+Lo que registra la gerencia o el equipo técnico no lo ve ningún cliente.
+
 | Rol | En pantalla | Puede |
 |---|---|---|
 | `ADMIN` | Gerencia | Todo, en todos los proyectos: crear proyectos y elegir sus miembros, registrar avances, riesgos y cierres, registrar la conformidad en nombre del cliente, **eliminar requerimientos** y administrar usuarios |
 | `SUPERVISOR` | Equipo técnico | En sus proyectos: ver todo y registrar avances, riesgos, cierres y reportes. No crea proyectos ni administra usuarios |
-| `USER` | Cliente | En sus proyectos: registrar requerimientos, editar los suyos, **dar su conformidad o devolver** lo que el equipo cerró, y consultar avances, riesgos, cierre y reportes. Es el rol de quien se registra por su cuenta |
+| `USER` | Cliente | Registrar requerimientos y, **solo sobre los que registró**: editarlos, ver sus avances, riesgos y cierre, y **dar su conformidad o devolver** lo que el equipo cerró. No ve los reportes. Es el rol de quien se registra por su cuenta |
 
 Una cuenta nueva entra sola en el proyecto BOSS. Con `PROJECTS_AUTO_JOIN=false`, no ve nada hasta que la gerencia
 la añade a un proyecto.
@@ -265,44 +274,28 @@ repite entre cuentas y se guarda siempre igual: `+`, código de país y número,
 - **En otra entidad** (por ejemplo, el teléfono de un cliente): anota el campo del DTO con `@Phone` y guarda
   `PhoneNumbers.normalize(valor)`. Están en `shared/validation`.
 
-## Lectura desde n8n (bot de WhatsApp)
+## Bot de WhatsApp (n8n)
 
-n8n lee los datos directamente de la base, con un usuario que **solo puede leer** unas vistas preparadas para el bot.
-No ve contraseñas, emails ni teléfonos, y no puede escribir nada.
+El bot lee los datos directamente de la base, y a cada persona le cuenta **solo lo que puede ver en el sistema**:
+un cliente, los requerimientos que registró; el equipo técnico y la gerencia, todos.
 
 **El flujo completo de n8n (nodo por nodo) y el prompt del agente están en
 [`docs/bot-whatsapp-n8n.md`](docs/bot-whatsapp-n8n.md).**
 
-Las vistas están en el esquema `bot`, con nombres y valores en español, las fechas en hora de Lima y el código
-`REQ-001` ya armado:
-
-| Vista | Para responder |
-|---|---|
-| `bot.proyectos` | Qué proyectos hay, con su cliente y su estado |
-| `bot.miembros` | Qué proyectos puede ver cada persona (una fila por persona y proyecto) |
-| `bot.resumen_por_proyecto` | "¿Cómo va el proyecto?" (una fila por proyecto: totales por estado, avance promedio, riesgos abiertos) |
-| `bot.resumen` | Lo mismo, sumando todos los proyectos |
-| `bot.requerimientos` | "¿Cómo va REQ-012?", "¿cuáles están pendientes?" |
-| `bot.avances` | "¿Qué se avanzó hoy / esta semana?" |
-| `bot.evidencias` | Qué imágenes y videos tiene cada avance (con su `id`) |
-| `bot.riesgos` | "¿Qué riesgos siguen abiertos?" |
-| `bot.reportes` | "¿Cuál fue el último reporte?" (incluye el resumen) |
-| `bot.conformidades` | "¿El cliente ya dio su conformidad?", "¿por qué lo devolvieron?" |
-| `bot.hoja_de_avance` | Una fila por avance, lista para volcar en Google Sheets |
-| `bot.usuarios` | Nombre y rol de cada persona (sin teléfono) |
-
-Y dos funciones:
+El bot solo puede hacer cuatro preguntas a la base, y en todas dice quién pregunta:
 
 | Función | Para qué |
 |---|---|
-| `bot.identificar(numero)` | Saber quién escribe: devuelve `id`, `nombre` y `rol` si ese número está registrado y la cuenta activa; si no, nada. Acepta `51987654321`, `+51 987 654 321` o `51987654321@c.us` |
-| `bot.archivo(id)` | El contenido de una evidencia en base64, para enviarla como foto o video (hasta 16 MB) |
+| `bot.identificar(numero)` | Saber de quién es un número de WhatsApp: devuelve `id`, `nombre` y `rol` si está registrado y la cuenta activa; si no, nada |
+| `bot.contexto(usuario)` | Todo lo que esa persona puede ver, en un texto listo para la IA: sus requerimientos con avances, evidencias, riesgos y conformidad |
+| `bot.archivo(usuario, evidencia)` | Una foto o un video en base64, solo si es de un requerimiento suyo (hasta 16 MB) |
+| `bot.hoja(usuario, codigo)` | Las filas para la hoja de cálculo, ya ordenadas; `codigo` es `'TODOS'` o un código como `'REQ-003'` |
 
-Los teléfonos no aparecen en ninguna vista: solo se puede comprobar uno a la vez con `bot.identificar`, así nadie
-puede listarlos.
+La IA no consulta la base: recibe el texto de `bot.contexto` y solo conoce eso. Así no puede contar nada de
+requerimientos ajenos aunque se lo pidan.
 
-**Crearlas:** ejecuta una vez [`backend/database/vistas-bot.sql`](backend/database/vistas-bot.sql) (por ejemplo en el
-SQL Editor de Supabase), cuando las tablas ya existan. El backend no crea estas vistas.
+**Crearlo:** ejecuta una vez [`backend/database/bot.sql`](backend/database/bot.sql) (por ejemplo en el SQL Editor de
+Supabase), cuando las tablas ya existan. El backend no lo crea.
 
 **Activar el usuario de lectura:** nace sin contraseña y sin poder conectarse. Actívalo en el SQL Editor de Supabase:
 
@@ -310,7 +303,7 @@ SQL Editor de Supabase), cuando las tablas ya existan. El backend no crea estas 
 alter role n8n_lector with login password 'UNA-CONTRASEÑA-LARGA-Y-NUEVA';
 ```
 
-**Credencial en n8n** (nodo **Postgres**; el nodo "Supabase" no sirve, porque usa la API pública y estos esquemas no están publicados):
+**Credencial en n8n** (nodo **Postgres**; el nodo "Supabase" no sirve, porque usa la API pública):
 
 | Campo | Valor |
 |---|---|
@@ -320,45 +313,19 @@ alter role n8n_lector with login password 'UNA-CONTRASEÑA-LARGA-Y-NUEVA';
 | Password | La que pusiste al activarlo |
 | SSL | Activado (`require`) |
 
-Las vistas `requerimientos`, `avances`, `riesgos` y `reportes` traen las columnas `proyecto` y `proyecto_id`.
-
-**Importante:** las vistas no filtran por persona. Para que el bot respete lo mismo que el sistema, cada consulta debe
-limitarse a los proyectos de quien escribe, que salen de `bot.miembros` con el `id` que devuelve `bot.identificar`.
-
-Consultas de ejemplo:
+Para probarlo a mano en el SQL Editor (7 es el `id` que devuelve la primera consulta):
 
 ```sql
--- Quién escribe (el número llega de WhatsApp). Sin filas = no registrado o cuenta desactivada
 select id, nombre, rol from bot.identificar('51987654321');
-
--- Cómo van sus proyectos (7 es el id que devolvió la consulta anterior)
-select proyecto, total, pendientes, en_progreso, cerrados, avance_promedio_de_los_abiertos, riesgos_abiertos
-from bot.resumen_por_proyecto
-where proyecto_id in (select proyecto_id from bot.miembros where usuario_id = 7 and activo);
-
--- Cómo va un requerimiento (solo si es de uno de sus proyectos)
-select codigo, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos
-where codigo = 'REQ-001'
-  and proyecto_id in (select proyecto_id from bot.miembros where usuario_id = 7 and activo);
-
--- Qué se avanzó en los últimos 7 días
-select fecha, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
-where fecha >= (select hoy from bot.resumen) - 6
-order by fecha desc;
-
--- Datos ordenados para la hoja de cálculo
-select * from bot.hoja_de_avance order by codigo, fecha_del_avance;
-
--- Una foto lista para enviar
-select archivo, tipo_de_contenido, base64 from bot.archivo('ID-DE-LA-EVIDENCIA');
+select bot.contexto(7);
+select * from bot.hoja(7, 'TODOS');
 ```
 
 A tener en cuenta:
 
-- Es solo lectura. Para registrar algo desde fuera hay que llamar a la API del backend, donde viven las reglas.
-- Cada consulta se corta a los 15 segundos.
-- Si cambias el tipo o el tamaño de una columna en una entidad Java, el backend no podrá aplicarlo mientras una vista
-  la use: borra el esquema (`drop schema bot cascade;`), arranca el backend y vuelve a ejecutar `vistas-bot.sql`.
+- `n8n_lector` no lee tablas ni escribe: solo puede llamar a esas cuatro funciones. Cada consulta se corta a los 15 segundos.
+- La regla de quién ve qué está en la función `bot.visibles` y es la misma del backend. Si cambias una, cambia la otra.
+- Si cambias el tipo o el tamaño de una columna en una entidad Java, vuelve a ejecutar `bot.sql`.
 - Para cortar el acceso: `alter role n8n_lector with nologin;`.
 
 ## Inteligencia artificial

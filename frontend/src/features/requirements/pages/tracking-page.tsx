@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { EmptyState } from '@/components/data/empty-state'
 import { ErrorState } from '@/components/data/error-state'
 import { PageHeader } from '@/components/layout/page-header'
+import { useAuth } from '@/features/auth/auth-context'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
@@ -23,6 +24,7 @@ const presets = [
 
 /** Seguimiento: todos los avances registrados en un rango de fechas, de cualquier requerimiento. */
 export function TrackingPage() {
+  const { hasRole } = useAuth()
   const [dates, setDates] = useState<DateRange>(datePresets.last7Days)
   const [project, setProject] = useState(ALL_PROJECTS)
   const [page, setPage] = useState(0)
@@ -39,7 +41,11 @@ export function TrackingPage() {
     <>
       <PageHeader
         title="Seguimiento"
-        description="Los avances registrados en las fechas que elijas, con sus evidencias. Es el reporte que antes se armaba a mano."
+        description={
+          hasRole('USER')
+            ? 'Los avances de tus requerimientos en las fechas que elijas, con sus evidencias.'
+            : 'Los avances registrados en las fechas que elijas, con sus evidencias. Es el reporte que antes se armaba a mano.'
+        }
         actions={<ExportButton filters={range} />}
       />
 

@@ -7,6 +7,7 @@ import { EmptyState } from '@/components/data/empty-state'
 import { ErrorState } from '@/components/data/error-state'
 import { SearchInput } from '@/components/data/search-input'
 import { PageHeader } from '@/components/layout/page-header'
+import { useAuth } from '@/features/auth/auth-context'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Pagination } from '@/components/ui/pagination'
@@ -78,6 +79,9 @@ const columns: ColumnDef<Requirement>[] = [
 /** Lista de requerimientos con búsqueda, filtros por estado, prioridad y fechas, y exportación a Excel. */
 export function RequirementsPage() {
   const navigate = useNavigate()
+  // Un cliente ve solo los requerimientos que registró; el equipo los ve todos. Lo decide el backend.
+  const { hasRole } = useAuth()
+  const isClient = hasRole('USER')
   const [searchParams] = useSearchParams()
   const projects = useProjects()
   // Desde la pantalla Proyectos se llega con ?proyecto=ID: la lista arranca filtrada por ese proyecto
@@ -127,8 +131,12 @@ export function RequirementsPage() {
   return (
     <>
       <PageHeader
-        title="Requerimientos"
-        description="Lo que pidió el cliente y cómo va cada pedido, con sus avances, riesgos y cierre."
+        title={isClient ? 'Mis requerimientos' : 'Requerimientos'}
+        description={
+          isClient
+            ? 'Lo que pediste y cómo va cada pedido, con sus avances, riesgos y cierre.'
+            : 'Lo que pidió el cliente y cómo va cada pedido, con sus avances, riesgos y cierre.'
+        }
         actions={
           <>
             <ExportButton filters={filters} />
@@ -141,6 +149,7 @@ export function RequirementsPage() {
       />
 
       <OverviewStrip
+        ownOnly={isClient}
         projectId={projectIdOf(project)}
         onShowAwaiting={() => {
           setStatus(AWAITING)

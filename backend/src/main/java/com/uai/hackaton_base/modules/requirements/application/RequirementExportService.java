@@ -73,7 +73,7 @@ public class RequirementExportService {
         // Solo sale lo de los proyectos que la persona puede ver
         Set<Long> projectIds = projectAccess.scope(currentUser, filter.projectId());
         List<Requirement> requirements = projectIds.isEmpty() ? List.of() : requirementRepository.findAll(
-                RequirementSpecifications.matching(filter, range, projectIds), Sort.by("id"));
+                RequirementSpecifications.matching(filter, range, projectIds, RequirementAccess.ownerLimit(currentUser)), Sort.by("id"));
         List<Long> ids = requirements.stream().map(Requirement::getId).toList();
 
         List<ProgressUpdate> updates = ids.isEmpty() ? List.of() : progressUpdateRepository

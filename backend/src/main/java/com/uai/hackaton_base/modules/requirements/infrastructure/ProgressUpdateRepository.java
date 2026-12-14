@@ -22,6 +22,11 @@ public interface ProgressUpdateRepository extends JpaRepository<ProgressUpdate, 
     Page<ProgressUpdate> findByRequirementProjectIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
             Collection<Long> projectIds, Instant start, Instant end, Pageable pageable);
 
+    /** Lo mismo, solo de los requerimientos que registró una persona (lo que ve un cliente). */
+    @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
+    Page<ProgressUpdate> findByRequirementProjectIdInAndRequirementCreatedByIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+            Collection<Long> projectIds, Long createdById, Instant start, Instant end, Pageable pageable);
+
     /** Para los reportes: todos los avances de un proyecto en un periodo, en orden cronológico. */
     @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
     List<ProgressUpdate> findByRequirementProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(

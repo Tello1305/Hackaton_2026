@@ -45,8 +45,7 @@ public class RequirementInsightsService {
     @Transactional(readOnly = true)
     public ProjectOverview overview(User currentUser, Long projectId) {
         Set<Long> projectIds = projectAccess.scope(currentUser, projectId);
-        List<Requirement> requirements = projectIds.isEmpty() ? List.of()
-                : requirementRepository.findByProjectIdInOrderByIdAsc(projectIds);
+        List<Requirement> requirements = projectIds.isEmpty() ? List.of() : visibleIn(projectIds, currentUser);
         ProjectSummary project = projectId == null || requirements.isEmpty() ? null
                 : ProjectSummary.from(requirements.get(0).getProject());
         return summarize(project, requirements);
@@ -60,7 +59,7 @@ public class RequirementInsightsService {
             return List.of();
         }
         Map<Long, List<Requirement>> byProject = new LinkedHashMap<>();
-        for (Requirement requirement : requirementRepository.findByProjectIdInOrderByIdAsc(projectIds)) {
+        for (Requirement requirement : visibleIn(projectIds, currentUser)) {
             byProject.computeIfAbsent(requirement.getProject().getId(), id -> new ArrayList<>()).add(requirement);
         }
         return byProject.values().stream()
@@ -76,11 +75,19 @@ public class RequirementInsightsService {
             return List.of();
         }
         return riskRepository.findOpenAt(projectIds, Instant.now()).stream()
+                .filter(risk -> RequirementAccess.canSee(risk.getRequirement(), currentUser))
                 .map(risk -> {
                     Project project = risk.getRequirement().getProject();
                     return new OpenRiskResponse(risk.getRequirement().getCode(), risk.getRequirement().getTitle(),
                             project == null ? null : project.getName(), RiskResponse.from(risk));
                 })
+                .toList();
+    }
+
+    /** Los requerimientos de esos proyectos que la persona puede ver: el equipo, todos; un cliente, los suyos. */
+    private List<Requirement> visibleIn(Set<Long> projectIds, User currentUser) {
+        return requirementRepository.findByProjectIdInOrderByIdAsc(projectIds).stream()
+                .filter(requirement -> RequirementAccess.canSee(requirement, currentUser))
                 .toList();
     }
 

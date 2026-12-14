@@ -28,11 +28,18 @@ final class RequirementSpecifications {
     private RequirementSpecifications() {
     }
 
-    /** @param projectIds proyectos en los que se busca (los que la persona puede ver); nunca vacío */
-    static Specification<Requirement> matching(RequirementFilter filter, DateRange range, Collection<Long> projectIds) {
+    /**
+     * @param projectIds proyectos en los que se busca (los que la persona puede ver); nunca vacío
+     * @param ownerId    si viene, solo los requerimientos que registró esa persona (un cliente ve solo los suyos)
+     */
+    static Specification<Requirement> matching(RequirementFilter filter, DateRange range, Collection<Long> projectIds,
+                                               Long ownerId) {
         return (root, query, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
             conditions.add(root.get("project").get("id").in(projectIds));
+            if (ownerId != null) {
+                conditions.add(cb.equal(root.get("createdBy").get("id"), ownerId));
+            }
 
             if (filter.status() != null) {
                 conditions.add(cb.equal(root.get("status"), filter.status()));

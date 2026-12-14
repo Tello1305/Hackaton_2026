@@ -101,7 +101,7 @@ public class RequirementService {
 
     // ---------------------------------------------------------------- Consultas
 
-    /** Lista los requerimientos de los proyectos que la persona puede ver. */
+    /** Lista los requerimientos que la persona puede ver: el equipo, todos los de sus proyectos; un cliente, los suyos. */
     @Transactional(readOnly = true)
     public Page<RequirementResponse> list(RequirementFilter filter, Pageable pageable, User currentUser) {
         DateRange range = dateRanges.of(filter.from(), filter.to());
@@ -110,7 +110,8 @@ public class RequirementService {
             return Page.empty(pageable);
         }
         Page<Requirement> page = requirementRepository.findAll(
-                RequirementSpecifications.matching(filter, range, projectIds), safeSort(pageable));
+                RequirementSpecifications.matching(filter, range, projectIds, RequirementAccess.ownerLimit(currentUser)),
+                safeSort(pageable));
         Map<Long, Long> openRisks = openRisksOf(page.getContent());
         return page.map(requirement ->
                 RequirementResponse.from(requirement, openRisks.getOrDefault(requirement.getId(), 0L)));
@@ -134,10 +135,14 @@ public class RequirementService {
         }
         Pageable newestFirst = PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
                 Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id")));
-        return progressUpdateRepository
-                .findByRequirementProjectIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+        Long ownerId = RequirementAccess.ownerLimit(currentUser);
+        Page<ProgressUpdate> updates = ownerId == null
+                ? progressUpdateRepository.findByRequirementProjectIdInAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
                         projectIds, range.start(), range.end(), newestFirst)
-                .map(ProgressUpdateResponse::from);
+                // Un cliente: solo los avances de los requerimientos que registró
+                : progressUpdateRepository.findByRequirementProjectIdInAndRequirementCreatedByIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                        projectIds, ownerId, range.start(), range.end(), newestFirst);
+        return updates.map(ProgressUpdateResponse::from);
     }
 
     /** Devuelve el archivo de una evidencia para verlo o descargarlo. */
@@ -397,11 +402,12 @@ public class RequirementService {
         return counts;
     }
 
-    /** Busca el requerimiento y comprueba que la persona puede ver su proyecto. */
+    /** Busca el requerimiento y comprueba que la persona puede verlo: por su proyecto y, si es cliente, porque es suyo. */
     private Requirement find(Long id, User currentUser) {
         Requirement requirement = requirementRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Requerimiento", id));
         projectAccess.requireAccess(requirement.getProject(), currentUser);
+        RequirementAccess.require(requirement, currentUser);
         return requirement;
     }
 

@@ -1,6 +1,8 @@
 package com.uai.hackaton_base.modules.reports.application;
 
 import com.uai.hackaton_base.modules.projects.application.ProjectAccessService;
+import com.uai.hackaton_base.modules.requirements.application.RequirementAccess;
+import org.springframework.security.access.AccessDeniedException;
 import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
 import com.uai.hackaton_base.modules.projects.domain.Project;
 import com.uai.hackaton_base.modules.reports.application.dto.ReportDetailResponse;
@@ -55,6 +57,7 @@ public class DeployReportService {
     /** Reportes de un proyecto o, si no se indica ninguno, de todos los que la persona puede ver. */
     @Transactional(readOnly = true)
     public Page<ReportSummaryResponse> list(Pageable pageable, Long projectId, User currentUser) {
+        requireTeam(currentUser);
         Set<Long> projectIds = projectAccess.scope(currentUser, projectId);
         if (projectIds.isEmpty()) {
             return Page.empty(pageable);
@@ -159,8 +162,19 @@ public class DeployReportService {
         return new Period(start, end);
     }
 
+    /**
+     * Un reporte resume los avances de todos los requerimientos del proyecto, así que es solo para la gerencia y el
+     * equipo técnico: un cliente ve únicamente sus propios requerimientos.
+     */
+    private static void requireTeam(User currentUser) {
+        if (!RequirementAccess.isTeam(currentUser)) {
+            throw new AccessDeniedException("Los reportes de avance son solo para el equipo");
+        }
+    }
+
     /** Busca el reporte y comprueba que la persona puede ver su proyecto. */
     private DeployReport find(Long id, User currentUser) {
+        requireTeam(currentUser);
         DeployReport report = reportRepository.findById(id).orElseThrow(() -> new ResourceNotFoundException("Reporte", id));
         projectAccess.requireAccess(report.getProject(), currentUser);
         return report;
