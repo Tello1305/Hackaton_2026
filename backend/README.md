@@ -18,7 +18,7 @@ La guía completa del proyecto (estructura, base de datos, roles, IA y recetas) 
 Otras bases de datos (se eligen con un perfil):
 
 ```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=supabase   # Supabase: necesita SUPABASE_DB_URL, _USER y _PASSWORD
+./mvnw spring-boot:run -Dspring-boot.run.profiles=supabase   # Supabase: necesita SUPABASE_DB_URL y SUPABASE_DB_PASSWORD
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=h2         # H2 en memoria, sin instalar nada
 ```
 
@@ -68,7 +68,7 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | -------- | -------- | ----------- |
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL local | `jdbc:postgresql://localhost:5432/postgres`, `postgres`, `postgres` |
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
-| `SUPABASE_DB_URL`, `SUPABASE_DB_USER`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`) | sin valor |
+| `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
 | `CORS_ORIGINS` | Orígenes del frontend permitidos | `http://localhost:5173,http://localhost:3000` |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
 | `JWT_SECRET` | Clave para firmar los tokens (mínimo 32 caracteres) | valor de ejemplo |

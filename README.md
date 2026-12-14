@@ -62,11 +62,11 @@ Supabase aloja **la base de datos**. El backend Java y el frontend se publican e
 
 1. Crea un proyecto en [supabase.com](https://supabase.com) y guarda la contraseña de la base de datos que te pide.
 2. En el panel, pulsa **Connect**, elige **Session pooler** y la pestaña **JDBC**.
-3. Copia `backend/.env.example` como `backend/.env` y rellena los tres datos:
+3. Copia `backend/.env.example` como `backend/.env` y rellena dos datos: la cadena del panel pegada tal cual
+   (deja `[YOUR-PASSWORD]` como está) y, en la otra línea, la contraseña.
 
    ```
-   SUPABASE_DB_URL=jdbc:postgresql://aws-0-REGION.pooler.supabase.com:5432/postgres
-   SUPABASE_DB_USER=postgres.REFERENCIA_DEL_PROYECTO
+   SUPABASE_DB_URL=jdbc:postgresql://aws-0-REGION.pooler.supabase.com:5432/postgres?user=postgres.REFERENCIA&password=[YOUR-PASSWORD]
    SUPABASE_DB_PASSWORD=tu-contraseña
    ```
 
@@ -74,7 +74,7 @@ Supabase aloja **la base de datos**. El backend Java y el frontend se publican e
 
 Si algún dato falta o está mal copiado, el backend no arranca y dice cuál corregir.
 
-Al desplegar el backend, define esas mismas tres variables en el servicio donde lo publiques, junto con
+Al desplegar el backend, define esas mismas dos variables en el servicio donde lo publiques, junto con
 `SPRING_PROFILES_ACTIVE=supabase`, `JWT_SECRET`, `ADMIN_PASSWORD`, `ANTHROPIC_API_KEY` y `CORS_ORIGINS`
 (la dirección pública del frontend).
 
@@ -98,6 +98,8 @@ Detalles que evitan problemas:
 - En el **backend** un permiso se pone con `@PreAuthorize("hasRole('ADMIN')")` sobre el controller o el método.
 - En el **frontend** una ruta se protege con `<ProtectedRoute roles={['ADMIN']} />` y un botón se oculta con `<Can roles={[...]}>`.
 - Para agregar un rol: `backend/.../modules/users/domain/Role.java` y `frontend/src/features/auth/types.ts`.
+  Si la tabla de usuarios ya existe, ejecuta además en la base de datos
+  `alter table app.users drop constraint users_role_check;` porque PostgreSQL recuerda la lista de roles antigua.
 
 ## Inteligencia artificial
 
