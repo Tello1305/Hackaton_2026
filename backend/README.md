@@ -69,7 +69,7 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL local | `jdbc:postgresql://localhost:5432/postgres`, `postgres`, `postgres` |
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
-| `CORS_ORIGINS` | Orígenes del frontend permitidos | `http://localhost:5173,http://localhost:3000` |
+| `CORS_ORIGINS` | Direcciones desde las que puede llamar el frontend. Al desplegar, la dirección real del frontend | `http://localhost:*,http://127.0.0.1:*` (cualquier puerto de este equipo) |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
 | `JWT_SECRET` | Clave para firmar los tokens (mínimo 32 caracteres) | valor de ejemplo |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador inicial | `admin@hackaton.com`, `admin123` |

@@ -251,4 +251,6 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
 
 - Cambia la clave de los tokens y la contraseña del administrador inicial (`JWT_SECRET` y `ADMIN_PASSWORD` en `backend/.env` o en las variables del servidor).
 - Define `ANTHROPIC_API_KEY` y prueba el asistente con internet del lugar; ten Ollama listo como plan B.
+- Si el frontend se publica en internet, pon su dirección en `CORS_ORIGINS` (por ejemplo `https://mi-app.vercel.app`).
+  En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
 - Quita "Componentes" del menú (`config/navigation.ts`) si no quieres mostrarlo.
