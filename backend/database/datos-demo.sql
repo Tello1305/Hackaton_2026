@@ -6,8 +6,9 @@
 -- 3 riesgos, un cierre y un reporte de avance.
 --
 -- Qué conviene saber:
---   - Solo se carga si todavía NO existe un proyecto llamado "BOSS". Si ya existe, no hace nada.
---     No toca los proyectos ni los requerimientos que ya haya.
+--   - Usa el proyecto "BOSS" si ya existe (el backend lo crea al arrancar) o lo crea si falta.
+--   - Solo se carga una vez: si BOSS ya tiene estos requerimientos de demo, no hace nada.
+--     No toca los requerimientos que ya haya.
 --   - Las fechas se calculan hacia atrás desde el momento en que lo ejecutas: la demo siempre
 --     parece reciente. Quedan avances posteriores al reporte, para generar uno nuevo en vivo.
 --   - Crea dos cuentas, una de cliente y una del equipo técnico, miembros del proyecto, SIN contraseña válida:
@@ -39,8 +40,9 @@ declare
     archivo   uuid;
     corte     timestamptz;
 begin
-    if exists (select 1 from app.projects where lower(name) = 'boss') then
-        raise notice 'Ya existe un proyecto llamado BOSS: no se cargó ningún dato de demo.';
+    select id into boss from app.projects where lower(name) = 'boss';
+    if exists (select 1 from app.requirements where project_id = boss and title = 'Conciliación bancaria automática') then
+        raise notice 'El proyecto BOSS ya tiene los datos de demo: no se cargó nada.';
         return;
     end if;
 
@@ -57,11 +59,14 @@ begin
     -- ----------------------------------------------------------------- Proyecto
     -- Lo crea un usuario de la gerencia si existe; si no, el técnico de demo.
     select coalesce((select id from app.users where role = 'ADMIN' order by id limit 1), tecnico) into creador;
-    insert into app.projects (name, client, description, status, created_by_id, created_at, updated_at)
-    values ('BOSS', 'IBR', 'Back Office Smart System: ventas, stock y caja de las tiendas de IBR.',
-            'ACTIVE', creador, ahora - interval '15 days', ahora - interval '15 days')
-    returning id into boss;
-    insert into app.project_members (project_id, user_id) values (boss, cliente), (boss, tecnico);
+    if boss is null then
+        insert into app.projects (name, client, description, status, created_by_id, created_at, updated_at)
+        values ('BOSS', 'IBR', 'Back Office Smart System: ventas, stock y caja de las tiendas de IBR.',
+                'ACTIVE', creador, ahora - interval '15 days', ahora - interval '15 days')
+        returning id into boss;
+    end if;
+    insert into app.project_members (project_id, user_id) values (boss, cliente), (boss, tecnico)
+    on conflict do nothing;
 
     -- ----------------------------------------------------------------- Requerimientos
     -- El porcentaje, el estado y la última actividad coinciden con sus avances de más abajo.

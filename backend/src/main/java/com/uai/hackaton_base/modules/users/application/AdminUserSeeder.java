@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.users.application;
 
+import org.springframework.core.annotation.Order;
 import com.uai.hackaton_base.modules.users.domain.Role;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.modules.users.infrastructure.UserRepository;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Slf4j
 @Component
+@Order(0) // antes que lo demás que se prepara al arrancar: los otros pasos necesitan que exista un usuario
 @RequiredArgsConstructor
 public class AdminUserSeeder implements CommandLineRunner {
 

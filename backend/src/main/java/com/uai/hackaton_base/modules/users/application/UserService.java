@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.users.application;
 
+import org.springframework.context.ApplicationEventPublisher;
 import com.uai.hackaton_base.modules.users.application.dto.PasswordResetRequest;
 import com.uai.hackaton_base.modules.users.application.dto.UserCreateRequest;
 import com.uai.hackaton_base.modules.users.application.dto.UserResponse;
@@ -36,6 +37,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
 
     @Transactional(readOnly = true)
     public Page<UserResponse> search(String search, Role role, Pageable pageable) {
@@ -79,7 +81,9 @@ public class UserService {
                 .role(request.role())
                 .active(true)
                 .build();
-        return UserResponse.from(userRepository.save(user));
+        User saved = userRepository.saveAndFlush(user);
+        events.publishEvent(new UserCreatedEvent(saved.getId()));
+        return UserResponse.from(saved);
     }
 
     @Transactional

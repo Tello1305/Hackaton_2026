@@ -182,8 +182,11 @@ y sus reportes, y tiene **miembros**: las personas que pueden verlo.
 - **Cada reporte es de un proyecto.** "Desde el último reporte" significa el último de ese proyecto.
 - **La pantalla Proyectos es el inicio:** muestra cada proyecto con su avance promedio, cuántos requerimientos tiene
   en cada estado, sus riesgos abiertos y los que llevan 7 días sin actividad.
-- **Lo registrado antes de que existieran los proyectos** pasa solo, al arrancar el backend, a un proyecto llamado
-  "General" del que todos los usuarios de ese momento son miembros.
+- **Hoy hay un solo proyecto, BOSS (cliente IBR), y el sistema se comporta como si no hubiera proyectos:** el backend
+  lo crea al arrancar, cada cuenta nueva entra sola como miembro, y con un solo proyecto las pantallas no muestran
+  ni el filtro ni la columna de proyecto. Lo registrado antes de que existieran los proyectos pasa solo a BOSS.
+- **Para pasar a varios proyectos no hay que tocar código:** crea los demás en la pantalla Proyectos, elige sus
+  miembros y pon `PROJECTS_AUTO_JOIN=false` en `backend/.env` para que las cuentas nuevas ya no entren solas en BOSS.
 
 La regla de acceso está en un solo sitio: `modules/projects/application/ProjectAccessService.java`.
 
@@ -195,7 +198,8 @@ La regla de acceso está en un solo sitio: `modules/projects/application/Project
 | `SUPERVISOR` | Equipo técnico | En sus proyectos: ver todo y registrar avances, riesgos, cierres y reportes. No crea proyectos ni administra usuarios |
 | `USER` | Cliente | En sus proyectos: registrar requerimientos, editar los suyos y consultar avances, riesgos, cierre y reportes. Es el rol de quien se registra por su cuenta |
 
-Una cuenta nueva no ve nada hasta que la gerencia la añade a un proyecto.
+Una cuenta nueva entra sola en el proyecto BOSS. Con `PROJECTS_AUTO_JOIN=false`, no ve nada hasta que la gerencia
+la añade a un proyecto.
 
 **Borrar:** los avances y los riesgos no se borran nunca. Un requerimiento solo lo puede eliminar la gerencia, y se va
 con sus avances, sus evidencias y sus riesgos; está pensado para lo que se registró por error.
@@ -470,7 +474,7 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
   Sin clave, los reportes se generan con el resumen automático.
 - Si el frontend se publica en internet, pon su dirección en `CORS_ORIGINS` (por ejemplo `https://mi-app.vercel.app`).
   En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
-- Crea las cuentas de la demo desde la pantalla Usuarios (una de Equipo técnico y una de Cliente) y añádelas como
-  miembros de un proyecto, para mostrar qué ve cada rol.
+- Crea las cuentas de la demo desde la pantalla Usuarios (una de Equipo técnico y una de Cliente), para mostrar
+  qué ve cada rol. Entran solas en el proyecto BOSS.
 - Para no enseñar pantallas vacías, `backend/database/datos-demo.sql` carga un proyecto de ejemplo ("BOSS" para IBR)
   con requerimientos, avances, riesgos y un reporte. No toca lo que ya exista.

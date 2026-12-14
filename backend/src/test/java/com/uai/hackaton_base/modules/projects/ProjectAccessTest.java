@@ -2,7 +2,7 @@ package com.uai.hackaton_base.modules.projects;
 
 import com.jayway.jsonpath.JsonPath;
 import com.uai.hackaton_base.modules.ai.application.tools.RequirementTools;
-import com.uai.hackaton_base.modules.projects.application.DefaultProjectBackfill;
+import com.uai.hackaton_base.modules.projects.application.DefaultProjectService;
 import com.uai.hackaton_base.support.ApiTestSupport;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -58,7 +58,7 @@ class ProjectAccessTest extends ApiTestSupport {
     @Autowired
     private RequirementTools requirementTools;
     @Autowired
-    private DefaultProjectBackfill backfill;
+    private DefaultProjectService defaultProject;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -353,24 +353,24 @@ class ProjectAccessTest extends ApiTestSupport {
     // ---------------------------------------------------------------- Datos anteriores a los proyectos
 
     @Test
-    void loRegistradoAntesDeLosProyectosPasaAlProyectoGeneral() throws Exception {
-        Integer orphan = createRequirement(admin, boss, "Requerimiento antiguo sin proyecto");
+    void loRegistradoAntesDeLosProyectosPasaAlProyectoPorDefecto() throws Exception {
+        Integer orphan = createRequirement(admin, shop, "Requerimiento antiguo sin proyecto");
         jdbc.update("update app.requirements set project_id = null where id = ?", orphan);
 
-        backfill.run();
+        defaultProject.run();
 
         String projects = mockMvc.perform(withToken(get("/api/projects"), admin)).andReturn().getResponse().getContentAsString();
-        assertThat(JsonPath.<List<String>>read(projects, "$.data[*].name")).contains("General");
+        assertThat(JsonPath.<List<String>>read(projects, "$.data[*].name")).contains("BOSS").doesNotContain("General");
         mockMvc.perform(withToken(get("/api/requirements/" + orphan), admin))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.project.name").value("General"));
-        // Quienes ya existían siguen viéndolo, porque son miembros del proyecto General
+                .andExpect(jsonPath("$.data.project.name").value("BOSS"));
+        // Los miembros de BOSS lo ven
         mockMvc.perform(withToken(get("/api/requirements/" + orphan), bossClient)).andExpect(status().isOk());
 
         // Sin nada pendiente, volver a ejecutarlo no cambia nada
-        backfill.run();
+        defaultProject.run();
         assertThat(JsonPath.<List<String>>read(mockMvc.perform(withToken(get("/api/projects"), admin))
-                .andReturn().getResponse().getContentAsString(), "$.data[?(@.name=='General')].name")).hasSize(1);
+                .andReturn().getResponse().getContentAsString(), "$.data[?(@.name=='BOSS')].name")).hasSize(1);
     }
 
     // ---------------------------------------------------------------- Apoyo

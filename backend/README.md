@@ -96,6 +96,8 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
 | `CORS_ORIGINS` | Direcciones desde las que puede llamar el frontend. Al desplegar, la dirección real del frontend | `http://localhost:*,http://127.0.0.1:*` (cualquier puerto de este equipo) |
+| `DEFAULT_PROJECT`, `DEFAULT_PROJECT_CLIENT` | Proyecto por defecto: se crea al arrancar si no hay ninguno | `BOSS`, `IBR` |
+| `PROJECTS_AUTO_JOIN` | `true` = cada cuenta nueva entra sola en el proyecto por defecto. Con varios proyectos, `false` | `true` |
 | `APP_TIMEZONE` | Zona horaria del negocio: dónde empieza y termina un día en los filtros por fecha y en el Excel | `America/Lima` |
 | `EVIDENCE_MAX_FILE_MB` | Tamaño máximo de cada imagen o video de evidencia, en MB | `25` |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
