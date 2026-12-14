@@ -22,7 +22,10 @@ public record RequirementResponse(
         PersonSummary createdBy,
         Instant createdAt,
         Instant updatedAt,
-        Instant closedAt
+        Instant closedAt,
+        /** true si el equipo ya lo cerró y falta la conformidad del cliente. */
+        boolean awaitingApproval,
+        Instant approvedAt
 ) {
 
     public static RequirementResponse from(Requirement requirement, long openRisks) {
@@ -39,6 +42,8 @@ public record RequirementResponse(
                 PersonSummary.from(requirement.getCreatedBy()),
                 requirement.getCreatedAt(),
                 requirement.getUpdatedAt(),
-                requirement.getClosedAt());
+                requirement.getClosedAt(),
+                requirement.isAwaitingApproval(),
+                requirement.getApprovedAt());
     }
 }

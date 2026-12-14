@@ -22,7 +22,8 @@ import java.time.Instant;
 
 /**
  * Un requerimiento del cliente: lo que pide, su prioridad y cómo va.
- * De él cuelgan sus avances (ProgressUpdate, con evidencias) y sus riesgos (Risk).
+ * De él cuelgan sus avances (ProgressUpdate, con evidencias), sus riesgos (Risk) y las respuestas del cliente
+ * a cada entrega (ClientReview).
  */
 @Getter
 @Setter
@@ -36,7 +37,8 @@ import java.time.Instant;
         @Index(name = "idx_requirements_created_at", columnList = "created_at"),
         @Index(name = "idx_requirements_closed_at", columnList = "closed_at"),
         @Index(name = "idx_requirements_created_by", columnList = "created_by_id"),
-        @Index(name = "idx_requirements_closed_by", columnList = "closed_by_id")
+        @Index(name = "idx_requirements_closed_by", columnList = "closed_by_id"),
+        @Index(name = "idx_requirements_approved_by", columnList = "approved_by_id")
 })
 public class Requirement extends BaseEntity {
 
@@ -72,7 +74,7 @@ public class Requirement extends BaseEntity {
     @JoinColumn(name = "created_by_id", nullable = false)
     private User createdBy;
 
-    // ----- Cierre: se rellena una sola vez y ya no cambia -----
+    // ----- Cierre: lo registra el equipo al terminar. Si el cliente devuelve el requerimiento, se vacía -----
 
     @Column(name = "closed_at")
     private Instant closedAt;
@@ -83,6 +85,15 @@ public class Requirement extends BaseEntity {
 
     @Column(name = "closure_note", length = 1000)
     private String closureNote;
+
+    // ----- Conformidad del cliente: se rellena cuando aprueba la entrega, y ya no cambia -----
+
+    @Column(name = "approved_at")
+    private Instant approvedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "approved_by_id")
+    private User approvedBy;
 
     /** Código con el que todos nombran el requerimiento: REQ-001, REQ-002... */
     public String getCode() {
@@ -95,5 +106,10 @@ public class Requirement extends BaseEntity {
 
     public boolean isClosed() {
         return status == RequirementStatus.CLOSED;
+    }
+
+    /** El equipo ya lo cerró y el cliente todavía no ha dado su conformidad ni lo ha devuelto. */
+    public boolean isAwaitingApproval() {
+        return isClosed() && approvedAt == null;
     }
 }

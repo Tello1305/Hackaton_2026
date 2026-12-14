@@ -5,7 +5,9 @@ import com.uai.hackaton_base.modules.requirements.application.dto.ProjectOvervie
 import com.uai.hackaton_base.modules.requirements.application.RequirementInsightsService;
 import com.uai.hackaton_base.modules.requirements.application.RequirementExportService;
 import com.uai.hackaton_base.modules.requirements.application.RequirementService;
+import com.uai.hackaton_base.modules.requirements.application.dto.ApproveRequest;
 import com.uai.hackaton_base.modules.requirements.application.dto.CloseRequest;
+import com.uai.hackaton_base.modules.requirements.application.dto.ReturnRequest;
 import com.uai.hackaton_base.modules.requirements.application.dto.MitigateRequest;
 import com.uai.hackaton_base.modules.requirements.application.dto.ProgressUpdateResponse;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementDetailResponse;
@@ -58,6 +60,10 @@ import java.util.List;
 public class RequirementController {
 
     private static final String TEAM_ONLY = "hasAnyRole('ADMIN','SUPERVISOR')";
+
+    /** La conformidad es del cliente; la gerencia puede registrarla en su nombre. El equipo técnico, no. */
+
+    private static final String CLIENT_OR_MANAGEMENT = "hasAnyRole('USER', 'ADMIN')";
     private static final MediaType XLSX = MediaType.parseMediaType(
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
@@ -75,9 +81,10 @@ public class RequirementController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Boolean awaitingApproval,
             @PageableDefault(size = 10, sort = "updatedAt", direction = Sort.Direction.DESC) Pageable pageable,
             @AuthenticationPrincipal User currentUser) {
-        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId);
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId, awaitingApproval);
         return ResponseEntity.ok(ApiResponse.ok(requirementService.list(filter, pageable, currentUser)));
     }
 
@@ -120,8 +127,9 @@ public class RequirementController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) Long projectId,
+            @RequestParam(required = false) Boolean awaitingApproval,
             @AuthenticationPrincipal User currentUser) {
-        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId);
+        RequirementFilter filter = new RequirementFilter(search, status, priority, from, to, projectId, awaitingApproval);
         String baseUrl = ServletUriComponentsBuilder.fromCurrentContextPath().build().toUriString();
         byte[] workbook = exportService.export(filter, baseUrl, currentUser);
         return ResponseEntity.ok()
@@ -160,6 +168,28 @@ public class RequirementController {
             @AuthenticationPrincipal User currentUser) {
         return ResponseEntity.ok(ApiResponse.ok("Requerimiento cerrado",
                 requirementService.close(id, request, currentUser)));
+    }
+
+    /** El cliente (o la gerencia en su nombre) da su conformidad a un requerimiento cerrado. */
+    @PostMapping("/requirements/{id}/approve")
+    @PreAuthorize(CLIENT_OR_MANAGEMENT)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> approve(
+            @PathVariable Long id,
+            @Valid @RequestBody(required = false) ApproveRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Conformidad registrada",
+                requirementService.approve(id, request, currentUser)));
+    }
+
+    /** El cliente (o la gerencia en su nombre) devuelve un requerimiento cerrado, con el motivo. Vuelve a estar en progreso. */
+    @PostMapping("/requirements/{id}/return")
+    @PreAuthorize(CLIENT_OR_MANAGEMENT)
+    public ResponseEntity<ApiResponse<RequirementDetailResponse>> returnToTeam(
+            @PathVariable Long id,
+            @Valid @RequestBody ReturnRequest request,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Requerimiento devuelto al equipo",
+                requirementService.returnToTeam(id, request, currentUser)));
     }
 
     /** Borra un requerimiento con sus avances, evidencias y riesgos. Solo la gerencia; no se puede deshacer. */

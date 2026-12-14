@@ -71,13 +71,15 @@ En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
 | `evidences` | Las imágenes y videos de cada avance (nombre, tipo y tamaño) |
 | `evidence_contents` | El archivo de cada evidencia. Va aparte para no cargarlo al listar |
 | `risks` | Los riesgos de cada requerimiento |
+| `client_reviews` | Lo que responde el cliente cuando el equipo cierra un requerimiento: conformidad o devolución |
 | `deploy_reports` | Los reportes de avance de cada proyecto, con su periodo y su resumen |
 | `items` | Tabla de ejemplo de la plantilla; no forma parte del reto |
 
 ```
 projects ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
    │              │
-   │              └──< risks
+   │              ├──< risks
+   │              └──< client_reviews
    ├──< deploy_reports
    └──< project_members >── users
 ```
@@ -127,7 +129,7 @@ Detalles que evitan problemas:
 |---|---|
 | Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento"; dentro de cada uno, el formulario "Registrar avance" |
 | Ver el porcentaje de avance de cada requerimiento | En la lista (barra y número) y en grande dentro de cada requerimiento |
-| Registrar riesgos y cierre | Dentro de cada requerimiento: tarjeta "Riesgos" y botón "Cerrar requerimiento" |
+| Registrar riesgos y cierre | Dentro de cada requerimiento: tarjeta "Riesgos" y botón "Cerrar requerimiento". Después, el cliente da su conformidad o lo devuelve |
 | Consultar y filtrar por fecha | Filtro "Desde / hasta" en **Requerimientos**, y pantalla **Seguimiento** (avances por fecha) |
 | Exportar a Excel | Botón "Exportar a Excel": usa los mismos filtros que tengas aplicados en pantalla |
 
@@ -139,7 +141,24 @@ Reglas que el sistema hace cumplir:
 - La lista de requerimientos abre con un resumen: avance promedio, cuántos hay en cada estado, riesgos abiertos y los
   que llevan 7 días sin actividad.
 - Un requerimiento cerrado ya no admite avances, riesgos ni cambios; conserva su cierre, su historial y sus riesgos.
+- Al cerrarlo el equipo, queda **esperando la conformidad del cliente** (ver más abajo).
 - Las pantallas se vuelven a consultar solas cada 15 segundos: el cliente ve un avance nuevo sin recargar.
+
+### Conformidad del cliente
+
+Cerrar un requerimiento no es el final: falta que el cliente diga si lo entregado cumple lo que pidió.
+
+1. El equipo cierra el requerimiento. En la lista pasa a "Espera conformidad", y el resumen de arriba avisa de
+   cuántos hay así (con un enlace para verlos).
+2. El cliente lo abre y ve el aviso "Este requerimiento espera tu conformidad", con dos botones:
+   - **Dar conformidad** (comentario opcional): queda "Conforme", con su nombre y la fecha. Es definitivo.
+   - **Devolver al equipo** (motivo obligatorio): vuelve a "En progreso" y el equipo ve qué falta. Cuando lo
+     corrija y lo cierre de nuevo, vuelve a esperar la conformidad.
+3. Cada respuesta queda en la tarjeta "Conformidad del cliente" del requerimiento: quién, cuándo y qué dijo.
+
+La conformidad la da el **cliente**. La gerencia puede registrarla en su nombre (por ejemplo, si llegó por
+correo). El equipo técnico no: quien hizo el trabajo no lo aprueba. El Excel lleva tres columnas más
+(conformidad, fecha y quién la dio) y el asistente también lo sabe responder.
 
 El Excel trae cuatro hojas: **Requerimientos**, **Avances** (con el enlace a cada evidencia), **Riesgos** y
 **Actividad por día** (cuántos avances hubo cada día, más oscuro cuantos más cambios).
@@ -199,9 +218,9 @@ La regla de acceso está en un solo sitio: `modules/projects/application/Project
 
 | Rol | En pantalla | Puede |
 |---|---|---|
-| `ADMIN` | Gerencia | Todo, en todos los proyectos: crear proyectos y elegir sus miembros, registrar avances, riesgos y cierres, **eliminar requerimientos** y administrar usuarios |
+| `ADMIN` | Gerencia | Todo, en todos los proyectos: crear proyectos y elegir sus miembros, registrar avances, riesgos y cierres, registrar la conformidad en nombre del cliente, **eliminar requerimientos** y administrar usuarios |
 | `SUPERVISOR` | Equipo técnico | En sus proyectos: ver todo y registrar avances, riesgos, cierres y reportes. No crea proyectos ni administra usuarios |
-| `USER` | Cliente | En sus proyectos: registrar requerimientos, editar los suyos y consultar avances, riesgos, cierre y reportes. Es el rol de quien se registra por su cuenta |
+| `USER` | Cliente | En sus proyectos: registrar requerimientos, editar los suyos, **dar su conformidad o devolver** lo que el equipo cerró, y consultar avances, riesgos, cierre y reportes. Es el rol de quien se registra por su cuenta |
 
 Una cuenta nueva entra sola en el proyecto BOSS. Con `PROJECTS_AUTO_JOIN=false`, no ve nada hasta que la gerencia
 la añade a un proyecto.
@@ -268,6 +287,7 @@ Las vistas están en el esquema `bot`, con nombres y valores en español, las fe
 | `bot.evidencias` | Qué imágenes y videos tiene cada avance (con su `id`) |
 | `bot.riesgos` | "¿Qué riesgos siguen abiertos?" |
 | `bot.reportes` | "¿Cuál fue el último reporte?" (incluye el resumen) |
+| `bot.conformidades` | "¿El cliente ya dio su conformidad?", "¿por qué lo devolvieron?" |
 | `bot.hoja_de_avance` | Una fila por avance, lista para volcar en Google Sheets |
 | `bot.usuarios` | Nombre y rol de cada persona (sin teléfono) |
 

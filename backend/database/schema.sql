@@ -15,12 +15,14 @@
 --
 --   projects ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
 --      │              │
---      │              └──< risks
+--      │              ├──< risks
+--      │              └──< client_reviews
 --      ├──< deploy_reports
 --      └──< project_members >── users
 --
 --   Un proyecto tiene sus miembros (las personas que pueden verlo), sus requerimientos y sus reportes.
---   Un requerimiento tiene muchos avances y muchos riesgos. Cada avance tiene sus evidencias
+--   Un requerimiento tiene muchos avances, muchos riesgos y las respuestas del cliente a cada entrega
+--   (conformidad o devolución). Cada avance tiene sus evidencias
 --   (imágenes y videos), y el contenido de cada evidencia va en una tabla aparte.
 --   Casi todas las tablas apuntan además a users, para saber quién registró cada cosa.
 -- =====================================================================================
@@ -102,13 +104,16 @@ create table if not exists app.requirements (
     closed_at      timestamp(6) with time zone,
     closed_by_id   bigint,
     closure_note   varchar(1000),
+    approved_at    timestamp(6) with time zone,
+    approved_by_id bigint,
     created_at     timestamp(6) with time zone not null,
     updated_at     timestamp(6) with time zone not null,
     constraint requirements_pkey primary key (id),
     constraint requirements_priority_check check (priority in ('HIGH', 'MEDIUM', 'LOW')),
     constraint requirements_status_check check (status in ('PENDING', 'IN_PROGRESS', 'CLOSED')),
     constraint fkptj4ltt8wxy445vb3f7iveqjd foreign key (created_by_id) references app.users (id),
-    constraint fka1oel7eiyigf02j2pgaidyy1o foreign key (closed_by_id) references app.users (id)
+    constraint fka1oel7eiyigf02j2pgaidyy1o foreign key (closed_by_id) references app.users (id),
+    constraint fk6t784x67r7mlwrwm7k8r9q0e2 foreign key (approved_by_id) references app.users (id)
 );
 -- Si la tabla ya existía de antes de los proyectos, se le añade la columna y su relación
 alter table app.requirements add column if not exists project_id bigint;
@@ -119,10 +124,21 @@ begin
     end if;
 end $$;
 
+-- Si la tabla ya existía de antes de la conformidad del cliente, se le añaden sus columnas y su relación
+alter table app.requirements add column if not exists approved_at timestamp(6) with time zone;
+alter table app.requirements add column if not exists approved_by_id bigint;
+do $$
+begin
+    if not exists (select 1 from pg_constraint where conname = 'fk6t784x67r7mlwrwm7k8r9q0e2') then
+        alter table app.requirements add constraint fk6t784x67r7mlwrwm7k8r9q0e2 foreign key (approved_by_id) references app.users (id);
+    end if;
+end $$;
+
 comment on table  app.requirements          is 'Requerimientos del cliente. Su código visible es REQ- seguido del id (REQ-001)';
 comment on column app.requirements.project_id is 'Proyecto al que pertenece. El backend siempre lo rellena; lo anterior a los proyectos pasa al proyecto General al arrancar';
 comment on column app.requirements.progress is 'Porcentaje de avance, de 0 a 100: el del último avance registrado';
-comment on column app.requirements.status   is 'PENDING = pendiente, IN_PROGRESS = en progreso, CLOSED = cerrado';
+comment on column app.requirements.status   is 'PENDING = pendiente, IN_PROGRESS = en progreso, CLOSED = cerrado por el equipo';
+comment on column app.requirements.approved_at is 'Cuándo dio el cliente su conformidad. Cerrado y vacío = espera la conformidad';
 comment on column app.requirements.priority is 'HIGH = alta, MEDIUM = media, LOW = baja';
 
 create index if not exists idx_requirements_project    on app.requirements (project_id);
@@ -130,6 +146,7 @@ create index if not exists idx_requirements_created_at on app.requirements (crea
 create index if not exists idx_requirements_closed_at  on app.requirements (closed_at);
 create index if not exists idx_requirements_created_by on app.requirements (created_by_id);
 create index if not exists idx_requirements_closed_by  on app.requirements (closed_by_id);
+create index if not exists idx_requirements_approved_by on app.requirements (approved_by_id);
 
 -- -------------------------------------------------------------------------------------
 -- progress_updates: los avances de cada requerimiento (no se editan ni se borran)
@@ -208,6 +225,30 @@ comment on column app.risks.level  is 'HIGH = alto, MEDIUM = medio, LOW = bajo';
 
 create index if not exists idx_risks_requirement on app.risks (requirement_id);
 create index if not exists idx_risks_created_by  on app.risks (created_by_id);
+
+-- -------------------------------------------------------------------------------------
+-- client_reviews: lo que responde el cliente cuando el equipo cierra un requerimiento.
+-- APPROVED = da su conformidad; RETURNED = lo devuelve con un motivo y vuelve a estar en progreso
+-- -------------------------------------------------------------------------------------
+create table if not exists app.client_reviews (
+    id              bigint generated by default as identity,
+    requirement_id  bigint        not null,
+    decision        varchar(20)   not null,
+    comment         varchar(1000),
+    author_id       bigint        not null,
+    created_at      timestamp(6) with time zone not null,
+    updated_at      timestamp(6) with time zone not null,
+    constraint client_reviews_pkey primary key (id),
+    constraint client_reviews_decision_check check (decision in ('APPROVED', 'RETURNED')),
+    constraint fkqibn85slovewxw4bfp85cdci1 foreign key (requirement_id) references app.requirements (id),
+    constraint fkh5fj84oakbgoputffw98ckm1h foreign key (author_id) references app.users (id)
+);
+comment on table  app.client_reviews          is 'Conformidades y devoluciones del cliente. No se editan ni se borran';
+comment on column app.client_reviews.decision is 'APPROVED = conformidad, RETURNED = devuelto al equipo';
+comment on column app.client_reviews.comment  is 'Comentario de la conformidad (opcional) o motivo de la devolución (obligatorio)';
+
+create index if not exists idx_client_reviews_requirement on app.client_reviews (requirement_id, created_at);
+create index if not exists idx_client_reviews_author      on app.client_reviews (author_id);
 
 -- -------------------------------------------------------------------------------------
 -- deploy_reports: los reportes de avance de cada proyecto. Guardan el periodo y el resumen;

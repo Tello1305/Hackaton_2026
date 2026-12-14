@@ -13,6 +13,8 @@ public record ProjectOverview(
         long pending,
         long inProgress,
         long closed,
+        /** De los cerrados, cuántos esperan todavía la conformidad del cliente. */
+        long awaitingApproval,
         /** Promedio del porcentaje de avance de los requerimientos que no están cerrados. */
         int averageProgressOfOpen,
         long openRisks,

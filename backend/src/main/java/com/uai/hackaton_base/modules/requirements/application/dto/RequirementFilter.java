@@ -16,10 +16,17 @@ public record RequirementFilter(
         LocalDate from,
         LocalDate to,
         /** Solo los de este proyecto. Vacío = todos los proyectos que la persona puede ver. */
-        Long projectId
+        Long projectId,
+        /** true = solo los cerrados que esperan la conformidad del cliente. */
+        Boolean awaitingApproval
 ) {
 
     public RequirementFilter(String search, RequirementStatus status, Priority priority, LocalDate from, LocalDate to) {
-        this(search, status, priority, from, to, null);
+        this(search, status, priority, from, to, null, null);
+    }
+
+    public RequirementFilter(String search, RequirementStatus status, Priority priority, LocalDate from, LocalDate to,
+                             Long projectId) {
+        this(search, status, priority, from, to, projectId, null);
     }
 }

@@ -101,8 +101,9 @@ public class RequirementExportService {
         Sheet sheet = sheet(workbook, styles, "Requerimientos",
                 new String[]{"Código", "Título", "Descripción", "Prioridad", "Estado", "Avance (%)", "Riesgos abiertos",
                         "Riesgos totales", "Registrado por", "Fecha de registro", "Última actualización",
-                        "Fecha de cierre", "Cerrado por", "Nota de cierre", "Proyecto"},
-                new int[]{11, 38, 60, 11, 14, 12, 16, 15, 24, 18, 20, 18, 24, 50, 28});
+                        "Fecha de cierre", "Cerrado por", "Nota de cierre", "Proyecto",
+                        "Conformidad del cliente", "Fecha de conformidad", "Conformidad dada por"},
+                new int[]{11, 38, 60, 11, 14, 12, 16, 15, 24, 18, 20, 18, 24, 50, 28, 24, 20, 24});
 
         Map<Long, Long> openRisks = requirementService.openRisksOf(requirements);
         Map<Long, Long> totalRisks = risks.stream()
@@ -126,7 +127,10 @@ public class RequirementExportService {
             dateTime(row, col++, requirement.getClosedAt(), styles.dateTime);
             text(row, col++, requirement.getClosedBy() == null ? null : requirement.getClosedBy().getName(), styles.text);
             text(row, col++, requirement.getClosureNote(), styles.text);
-            text(row, col, projectName(requirement), styles.text);
+            text(row, col++, projectName(requirement), styles.text);
+            text(row, col++, conformityOf(requirement), styles.text);
+            dateTime(row, col++, requirement.getApprovedAt(), styles.dateTime);
+            text(row, col, requirement.getApprovedBy() == null ? null : requirement.getApprovedBy().getName(), styles.text);
         }
     }
 
@@ -212,6 +216,14 @@ public class RequirementExportService {
     // ---------------------------------------------------------------- Celdas
 
     /** Crea una hoja con la fila de títulos fija, filtros y anchos de columna (en caracteres). */
+    /** Cómo está la conformidad del cliente: solo aplica a los requerimientos que el equipo ya cerró. */
+    private static String conformityOf(Requirement requirement) {
+        if (!requirement.isClosed()) {
+            return null;
+        }
+        return requirement.getApprovedAt() == null ? "Pendiente" : "Conforme";
+    }
+
     private Sheet sheet(Workbook workbook, Styles styles, String name, String[] headers, int[] widths) {
         Sheet sheet = workbook.createSheet(name);
         Row header = sheet.createRow(0);

@@ -57,6 +57,8 @@ export function useRequirementMutations() {
     create: useMutation({ mutationFn: (input: RequirementInput) => requirementsApi.create(input), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, input }: { id: number; input: RequirementInput }) => requirementsApi.update(id, input), onSuccess: refresh }),
     close: useMutation({ mutationFn: ({ id, note }: { id: number; note: string }) => requirementsApi.close(id, note), onSuccess: refresh }),
+    approve: useMutation({ mutationFn: ({ id, comment }: { id: number; comment: string }) => requirementsApi.approve(id, comment), onSuccess: refresh }),
+    returnToTeam: useMutation({ mutationFn: ({ id, reason }: { id: number; reason: string }) => requirementsApi.returnToTeam(id, reason), onSuccess: refresh }),
     // Al borrar se refrescan las listas, pero no el detalle: el requerimiento borrado ya no existe
     remove: useMutation({
       mutationFn: (id: number) => requirementsApi.remove(id),

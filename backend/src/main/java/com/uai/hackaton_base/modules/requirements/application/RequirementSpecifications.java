@@ -4,6 +4,7 @@ import java.util.Collection;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
 import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
+import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
 import com.uai.hackaton_base.shared.time.DateRange;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
@@ -38,6 +39,10 @@ final class RequirementSpecifications {
             }
             if (filter.priority() != null) {
                 conditions.add(cb.equal(root.get("priority"), filter.priority()));
+            }
+            if (Boolean.TRUE.equals(filter.awaitingApproval())) {
+                conditions.add(cb.equal(root.get("status"), RequirementStatus.CLOSED));
+                conditions.add(cb.isNull(root.get("approvedAt")));
             }
 
             String search = filter.search() == null ? "" : filter.search().trim();

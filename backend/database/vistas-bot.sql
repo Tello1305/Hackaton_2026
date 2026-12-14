@@ -31,7 +31,7 @@ set search_path = ''
 as $$ select date_trunc('second', momento at time zone 'America/Lima') $$;
 
 -- Las vistas se vuelven a crear enteras para poder cambiar sus columnas sin errores
-drop view if exists bot.hoja_de_avance, bot.resumen_por_proyecto, bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances,
+drop view if exists bot.conformidades, bot.hoja_de_avance, bot.resumen_por_proyecto, bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances,
     bot.requerimientos, bot.miembros, bot.proyectos, bot.usuarios;
 
 -- -------------------------------------------------------------------------------------
@@ -101,12 +101,31 @@ select
     bot.hora_lima(r.closed_at) as cerrado_el,
     closer.name      as cerrado_por,
     r.closure_note   as nota_de_cierre,
-    r.project_id     as proyecto_id
+    r.project_id     as proyecto_id,
+    case when r.status <> 'CLOSED' then null when r.approved_at is null then 'Pendiente' else 'Conforme' end as conformidad,
+    bot.hora_lima(r.approved_at) as conforme_el,
+    approver.name    as conforme_por
 from app.requirements r
 join app.users creator on creator.id = r.created_by_id
 left join app.projects project on project.id = r.project_id
-left join app.users closer on closer.id = r.closed_by_id;
-comment on view bot.requerimientos is 'Requerimientos del cliente. avance va de 0 a 100. Las fechas están en hora de Lima';
+left join app.users closer on closer.id = r.closed_by_id
+left join app.users approver on approver.id = r.approved_by_id;
+comment on view bot.requerimientos is 'Requerimientos del cliente. avance va de 0 a 100. conformidad solo aplica a los cerrados: Pendiente (el cliente aún no responde) o Conforme. Las fechas están en hora de Lima';
+
+create view bot.conformidades as
+select
+    c.id,
+    bot.hora_lima(c.created_at) as fecha,
+    bot.codigo(r.id) as codigo,
+    r.title          as requerimiento,
+    case c.decision when 'APPROVED' then 'Conforme' else 'Devuelto al equipo' end as decision,
+    c.comment        as comentario,
+    author.name      as autor,
+    r.project_id     as proyecto_id
+from app.client_reviews c
+join app.requirements r on r.id = c.requirement_id
+join app.users author on author.id = c.author_id;
+comment on view bot.conformidades is 'Respuestas del cliente a cada requerimiento terminado: Conforme o Devuelto al equipo (con el motivo en comentario)';
 
 -- -------------------------------------------------------------------------------------
 -- bot.avances: el historial de avances de todos los requerimientos

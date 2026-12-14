@@ -8,7 +8,7 @@ import com.uai.hackaton_base.modules.requirements.domain.RequirementStatus;
 import java.time.Instant;
 import java.util.List;
 
-/** Un requerimiento completo: sus datos, su cierre, todos sus avances y todos sus riesgos. */
+/** Un requerimiento completo: sus datos, su cierre, la conformidad del cliente, todos sus avances y todos sus riesgos. */
 public record RequirementDetailResponse(
         Long id,
         String code,
@@ -24,6 +24,12 @@ public record RequirementDetailResponse(
         Instant closedAt,
         PersonSummary closedBy,
         String closureNote,
+        /** true si el equipo ya lo cerró y falta la conformidad del cliente. */
+        boolean awaitingApproval,
+        Instant approvedAt,
+        PersonSummary approvedBy,
+        /** Conformidades y devoluciones del cliente, de la más reciente a la más antigua. */
+        List<ReviewResponse> reviews,
         List<ProgressUpdateResponse> updates,
         List<RiskResponse> risks
 ) {

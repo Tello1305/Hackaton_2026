@@ -1,4 +1,5 @@
-import { ShieldAlert } from 'lucide-react'
+import { Hourglass, ShieldAlert } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Progress } from '@/components/ui/progress'
 import { useOverview } from '../hooks'
@@ -7,7 +8,13 @@ import { useOverview } from '../hooks'
  * Cómo va el conjunto de requerimientos ahora mismo: avance promedio, cuántos hay en cada estado
  * y qué necesita atención. Va encima de la lista y se refresca sola.
  */
-export function OverviewStrip({ projectId }: { projectId?: number }) {
+interface OverviewStripProps {
+  projectId?: number
+  /** Deja la lista de abajo mostrando solo los que esperan la conformidad del cliente. */
+  onShowAwaiting?: () => void
+}
+
+export function OverviewStrip({ projectId, onShowAwaiting }: OverviewStripProps) {
   const overview = useOverview(projectId)
   const data = overview.data
   // Sin requerimientos todavía no hay nada que resumir: la lista ya explica cómo empezar
@@ -40,8 +47,23 @@ export function OverviewStrip({ projectId }: { projectId?: number }) {
           ))}
         </dl>
       </div>
+      {data.awaitingApproval > 0 && (
+        <p className="mt-5 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-line pt-4 text-sm">
+          <span className="flex items-start gap-1.5">
+            <Hourglass className="mt-0.5 size-4 shrink-0 text-brand-strong" aria-hidden />
+            {data.awaitingApproval === 1
+              ? '1 requerimiento terminado espera la conformidad del cliente.'
+              : `${data.awaitingApproval} requerimientos terminados esperan la conformidad del cliente.`}
+          </span>
+          {onShowAwaiting && (
+            <Button variant="link" size="sm" onClick={onShowAwaiting}>
+              {data.awaitingApproval === 1 ? 'Ver cuál es' : 'Ver cuáles son'}
+            </Button>
+          )}
+        </p>
+      )}
       {stale > 0 && (
-        <p className="mt-5 flex items-start gap-1.5 border-t border-line pt-4 text-sm">
+        <p className={`flex items-start gap-1.5 text-sm ${data.awaitingApproval > 0 ? 'mt-2' : 'mt-5 border-t border-line pt-4'}`}>
           <ShieldAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden />
           <span>
             {stale === 1 ? '1 requerimiento abierto lleva' : `${stale} requerimientos abiertos llevan`} más de {data.daysWithoutActivity} días sin actividad:{' '}
