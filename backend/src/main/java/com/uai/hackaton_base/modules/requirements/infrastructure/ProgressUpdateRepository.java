@@ -4,6 +4,9 @@ import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
+import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.Instant;
@@ -31,6 +34,16 @@ public interface ProgressUpdateRepository extends JpaRepository<ProgressUpdate, 
     @EntityGraph(attributePaths = {"author", "requirement", "requirement.project"})
     List<ProgressUpdate> findByRequirementProjectIdAndCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(
             Long projectId, Instant start, Instant end);
+
+    /** Marca como vistos por el cliente los avances de un requerimiento que todavía no lo estaban. */
+    @Modifying
+    @Query("update ProgressUpdate p set p.seenByClientAt = :now where p.requirement.id = :requirementId and p.seenByClientAt is null")
+    int markSeenOfRequirement(@Param("requirementId") Long requirementId, @Param("now") Instant now);
+
+    /** Lo mismo, para una lista de avances (los que el cliente tuvo delante en su inicio o en el seguimiento). */
+    @Modifying
+    @Query("update ProgressUpdate p set p.seenByClientAt = :now where p.id in :ids and p.seenByClientAt is null")
+    int markSeen(@Param("ids") Collection<Long> ids, @Param("now") Instant now);
 
     /** El último avance de un requerimiento anterior a un instante: dice en qué porcentaje estaba entonces. */
     Optional<ProgressUpdate> findFirstByRequirementIdAndCreatedAtLessThanOrderByCreatedAtDescIdDesc(Long requirementId, Instant before);

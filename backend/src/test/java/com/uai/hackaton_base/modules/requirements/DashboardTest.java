@@ -79,8 +79,10 @@ class DashboardTest extends RequirementTestSupport {
                 // Cuatro avances de hoy; el del requerimiento parado es de hace 9 días
                 .andExpect(jsonPath("$.data.updatesLast7Days").value(4))
                 .andExpect(jsonPath("$.data.updatesPrevious7Days").value(1))
-                .andExpect(jsonPath("$.data.activity", hasSize(14)))
-                .andExpect(jsonPath("$.data.activity[13].updates").value(4))
+                .andExpect(jsonPath("$.data.activity", hasSize(35)))
+                .andExpect(jsonPath("$.data.activity[34].updates").value(4))
+                // Ningún avance de esta prueba lleva foto ni video
+                .andExpect(jsonPath("$.data.evidenceCoverage").value(0))
                 .andExpect(jsonPath("$.data.team[0].name").value("Persona SUPERVISOR"))
                 .andExpect(jsonPath("$.data.team[0].updates").value(5))
                 .andExpect(jsonPath("$.data.attention[*].type",
@@ -122,8 +124,44 @@ class DashboardTest extends RequirementTestSupport {
                 .andExpect(jsonPath("$.data.averageProgressOfOpen").value(0))
                 .andExpect(jsonPath("$.data.averageDaysToClose").doesNotExist())
                 .andExpect(jsonPath("$.data.returnRate").doesNotExist())
-                .andExpect(jsonPath("$.data.activity", hasSize(14)))
+                .andExpect(jsonPath("$.data.evidenceCoverage").doesNotExist())
+                .andExpect(jsonPath("$.data.averageMinutesToClientView").doesNotExist())
+                .andExpect(jsonPath("$.data.activity", hasSize(35)))
                 .andExpect(jsonPath("$.data.attention", hasSize(0)));
+    }
+
+    @Test
+    void seMideCuantoTardaElClienteEnVerUnAvanceYCuantosLlevanEvidencia() throws Exception {
+        Integer project = projectNamed("Proyecto de tiempos de aviso");
+        String client = memberOf(project, "cliente.aviso@example.com", "USER");
+        String tech = memberOf(project, "tecnico.aviso@example.com", "SUPERVISOR");
+        Integer id = create(client, project, "Tiempos: pedido con avances");
+        addProgress(tech, id, "Con foto", "30",
+                file("captura.png", "image/png", "imagen".getBytes(java.nio.charset.StandardCharsets.UTF_8))).andExpect(status().isOk());
+        addProgress(tech, id, "Sin foto", "60").andExpect(status().isOk());
+        // Los dos avances se registraron hace 20 minutos
+        jdbc.update("update app.progress_updates set created_at = ? where requirement_id = ?", OffsetDateTime.now().minusMinutes(20), id);
+
+        // Mientras el cliente no entra, no hay nada que medir. Que lo abra el equipo no cuenta.
+        mockMvc.perform(withToken(get("/api/requirements/" + id), tech)).andExpect(status().isOk());
+        mockMvc.perform(withToken(get("/api/dashboard"), tech))
+                .andExpect(jsonPath("$.data.averageMinutesToClientView").doesNotExist())
+                .andExpect(jsonPath("$.data.updatesSeenByClient").value(0))
+                // Uno de los dos avances lleva evidencia
+                .andExpect(jsonPath("$.data.evidenceCoverage").value(50));
+
+        // El cliente abre su requerimiento: sus dos avances quedan vistos, 20 minutos después de registrarse
+        mockMvc.perform(withToken(get("/api/requirements/" + id), client)).andExpect(status().isOk());
+        String body = mockMvc.perform(withToken(get("/api/dashboard"), tech))
+                .andExpect(jsonPath("$.data.updatesSeenByClient").value(2))
+                .andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(JsonPath.<Double>read(body, "$.data.averageMinutesToClientView")).isBetween(19.0, 22.0);
+
+        // Volver a abrirlo más tarde no cambia cuándo lo vio por primera vez
+        jdbc.update("update app.progress_updates set seen_by_client_at = ? where requirement_id = ?", OffsetDateTime.now().minusMinutes(15), id);
+        mockMvc.perform(withToken(get("/api/requirements/" + id), client)).andExpect(status().isOk());
+        String again = mockMvc.perform(withToken(get("/api/dashboard"), tech)).andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(JsonPath.<Double>read(again, "$.data.averageMinutesToClientView")).isBetween(4.0, 6.0);
     }
 
     private static OffsetDateTime at(int daysFromNow) {

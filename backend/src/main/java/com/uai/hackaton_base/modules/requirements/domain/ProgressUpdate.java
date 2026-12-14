@@ -18,6 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -54,6 +55,13 @@ public class ProgressUpdate extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "author_id", nullable = false)
     private User author;
+
+    /**
+     * Cuándo vio el cliente este avance por primera vez (al abrir su requerimiento o su inicio).
+     * Con esto se mide cuánto tarda en enterarse. Vacío = todavía no lo ha visto.
+     */
+    @Column(name = "seen_by_client_at")
+    private Instant seenByClientAt;
 
     @Builder.Default
     @OneToMany(mappedBy = "progressUpdate", cascade = CascadeType.ALL, orphanRemoval = true)

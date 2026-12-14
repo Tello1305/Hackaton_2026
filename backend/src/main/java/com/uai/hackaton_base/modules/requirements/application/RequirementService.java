@@ -145,6 +145,25 @@ public class RequirementService {
         return updates.map(ProgressUpdateResponse::from);
     }
 
+    /**
+     * Deja anotado que el cliente ya vio los avances de su requerimiento. Solo cuenta la primera vez, y solo si
+     * quien mira es un cliente: que lo abra el equipo no significa que el cliente se haya enterado.
+     */
+    @Transactional
+    public void markSeenByClient(Long requirementId, User currentUser) {
+        if (!RequirementAccess.isTeam(currentUser)) {
+            progressUpdateRepository.markSeenOfRequirement(requirementId, Instant.now());
+        }
+    }
+
+    /** Lo mismo para una lista de avances: los que el cliente tuvo delante en su inicio o en el seguimiento. */
+    @Transactional
+    public void markSeenByClient(Collection<Long> updateIds, User currentUser) {
+        if (!RequirementAccess.isTeam(currentUser) && !updateIds.isEmpty()) {
+            progressUpdateRepository.markSeen(updateIds, Instant.now());
+        }
+    }
+
     /** Devuelve el archivo de una evidencia para verlo o descargarlo. */
     @Transactional(readOnly = true)
     public EvidenceFile loadEvidence(UUID evidenceId) {

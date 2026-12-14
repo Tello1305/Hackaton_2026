@@ -91,7 +91,10 @@ public class RequirementController {
     @GetMapping("/requirements/{id}")
     public ResponseEntity<ApiResponse<RequirementDetailResponse>> get(
             @PathVariable Long id, @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.get(id, currentUser)));
+        RequirementDetailResponse detail = requirementService.get(id, currentUser);
+        // Si quien lo abre es el cliente, sus avances quedan anotados como vistos (para medir cuánto tarda en enterarse)
+        requirementService.markSeenByClient(id, currentUser);
+        return ResponseEntity.ok(ApiResponse.ok(detail));
     }
 
     /** Cómo va un proyecto (o todos los que la persona ve, sumados): totales por estado, avance y riesgos. */
@@ -115,7 +118,9 @@ public class RequirementController {
             @RequestParam(required = false) Long projectId,
             @PageableDefault(size = 20) Pageable pageable,
             @AuthenticationPrincipal User currentUser) {
-        return ResponseEntity.ok(ApiResponse.ok(requirementService.feed(from, to, projectId, pageable, currentUser)));
+        Page<ProgressUpdateResponse> updates = requirementService.feed(from, to, projectId, pageable, currentUser);
+        requirementService.markSeenByClient(updates.getContent().stream().map(ProgressUpdateResponse::id).toList(), currentUser);
+        return ResponseEntity.ok(ApiResponse.ok(updates));
     }
 
     /** Descarga el Excel con los mismos filtros que la lista. */

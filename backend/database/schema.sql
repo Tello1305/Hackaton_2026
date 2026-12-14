@@ -157,12 +157,16 @@ create table if not exists app.progress_updates (
     description     varchar(2000) not null,
     percent         integer       not null,
     author_id       bigint        not null,
+    seen_by_client_at timestamp(6) with time zone,
     created_at      timestamp(6) with time zone not null,
     updated_at      timestamp(6) with time zone not null,
     constraint progress_updates_pkey primary key (id),
     constraint fk8g55pjudkbwea2tgtuoshf87c foreign key (requirement_id) references app.requirements (id),
     constraint fkaal0n3pfofkvv7c2f1wk7xb9q foreign key (author_id) references app.users (id)
 );
+-- Si la tabla ya existía, se le añade la columna con la que se mide cuánto tarda el cliente en ver un avance
+alter table app.progress_updates add column if not exists seen_by_client_at timestamp(6) with time zone;
+comment on column app.progress_updates.seen_by_client_at is 'Cuándo vio el cliente este avance por primera vez. Vacío = todavía no lo ha visto';
 comment on table  app.progress_updates         is 'Avances de un requerimiento. Juntos son su historial';
 comment on column app.progress_updates.percent is 'Porcentaje en que queda el requerimiento con este avance, de 0 a 100';
 

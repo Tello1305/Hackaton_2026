@@ -184,6 +184,13 @@ begin
     values (balanza, 'El proveedor de la balanza aún no entrega el manual de conexión.', 'MEDIUM', 'OPEN',
             'IBR reclamará el manual al proveedor.', tecnico, ahora - interval '12 days', ahora - interval '12 days');
 
+    -- El cliente ya vio los avances de sus requerimientos que tienen más de un día: los abrió entre 8 y 32 minutos
+    -- después de que se registraran. Los más recientes quedan sin ver, hasta que entre con su cuenta.
+    update app.progress_updates p
+       set seen_by_client_at = p.created_at + (interval '1 minute' * (8 + (p.id % 5) * 6))
+     where p.requirement_id in (ventas, bancos, pdf, balanza)
+       and p.created_at < ahora - interval '1 day';
+
     -- Reporte de avance: cubre desde el inicio hasta hace tres días. Lo posterior queda para generar uno nuevo en vivo.
     corte := ahora - interval '3 days';
     select count(*), count(distinct p.requirement_id) into n_avances, n_reqs

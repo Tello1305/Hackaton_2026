@@ -33,11 +33,20 @@ public record DashboardResponse(
         Double averageDaysToApprove,
         /** De cada 100 respuestas del cliente, cuántas fueron devoluciones. Vacío si el cliente aún no ha respondido nada. */
         Integer returnRate,
+        /**
+         * Minutos que pasan, en promedio, desde que el equipo registra un avance hasta que el cliente lo ve en el sistema.
+         * Es el tiempo que antes se medía en días. Vacío si el cliente todavía no ha visto ninguno.
+         */
+        Double averageMinutesToClientView,
+        /** Cuántos avances del periodo ya vio el cliente (con cuántos se calcula el promedio anterior). */
+        long updatesSeenByClient,
+        /** De cada 100 avances del periodo, cuántos llevan al menos una foto o un video. Vacío si no hay avances. */
+        Integer evidenceCoverage,
         long updatesLast7Days,
         long updatesPrevious7Days,
         /** Avances registrados cada día, de más antiguo a más reciente. El último elemento es hoy. */
         List<DayActivity> activity,
-        /** Avances de cada persona del equipo en los últimos 30 días. Vacío para los clientes. */
+        /** Trabajo de cada persona del equipo en el periodo, por orden alfabético. Vacío para los clientes. */
         List<PersonLoad> team,
         /** Lo que necesita atención, de más a menos urgente. Un requerimiento aparece una sola vez, por su motivo más urgente. */
         List<AttentionItem> attention

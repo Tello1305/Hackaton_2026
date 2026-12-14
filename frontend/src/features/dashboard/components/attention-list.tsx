@@ -10,7 +10,7 @@ const LOOK: Record<AttentionType, { label: string; tone: BadgeTone; icon: Lucide
   HIGH_RISK: { label: 'Riesgo alto', tone: 'danger', icon: ShieldAlert },
   AWAITING_APPROVAL: { label: 'Espera conformidad', tone: 'warning', icon: Hourglass },
   STALE: { label: 'Sin actividad', tone: 'warning', icon: PauseCircle },
-  NOT_STARTED: { label: 'Sin empezar', tone: 'neutral', icon: CircleDashed },
+  NOT_STARTED: { label: 'Pendiente', tone: 'neutral', icon: CircleDashed },
 }
 
 interface AttentionListProps {
