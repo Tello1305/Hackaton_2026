@@ -34,6 +34,8 @@ Al arrancar se crea el administrador inicial: `admin@hackaton.com` / `admin123`.
 ## Endpoints
 
 Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como públicas.
+Las de requerimientos, avances, riesgos y reportes trabajan solo sobre los proyectos que la persona puede ver;
+pedir algo de otro proyecto devuelve 403.
 
 | Método | Ruta | Descripción |
 | ------ | ---- | ----------- |
@@ -48,20 +50,27 @@ Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como 
 | PUT    | `/api/users/{id}` | Editar `{name, email, role, active, phone}`; `phone` vacío quita el número (ADMIN) |
 | PUT    | `/api/users/{id}/password` | Restablecer contraseña `{password}` (ADMIN) |
 | DELETE | `/api/users/{id}` | Eliminar usuario (ADMIN) |
-| GET    | `/api/requirements?search=&status=&priority=&from=&to=&page=0&size=10` | Lista paginada de requerimientos. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
+| GET    | `/api/projects` | Los proyectos que la persona puede ver (la gerencia, todos), con sus miembros |
+| GET    | `/api/projects/{id}` | Un proyecto |
+| POST   | `/api/projects` | Crear `{name, client?, description?, memberIds?}` (ADMIN) |
+| PUT    | `/api/projects/{id}` | Editar `{name, client?, description?, memberIds?, archived?}` (ADMIN) |
+| GET    | `/api/requirements?projectId=&search=&status=&priority=&from=&to=&page=0&size=10` | Lista paginada de requerimientos de los proyectos visibles. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
+| GET    | `/api/requirements/overview?projectId=` | Cifras de un proyecto, o de todos los visibles sumados: totales por estado, avance promedio y riesgos abiertos |
+| GET    | `/api/requirements/overview/projects` | Las mismas cifras, una fila por proyecto visible |
 | GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre |
-| POST   | `/api/requirements` | Registrar `{title, description, priority}`; `priority` es `HIGH`, `MEDIUM` o `LOW` |
+| POST   | `/api/requirements` | Registrar `{projectId, title, description, priority}`; `priority` es `HIGH`, `MEDIUM` o `LOW` |
+| DELETE | `/api/requirements/{id}` | Eliminar con sus avances, evidencias y riesgos (ADMIN) |
 | PUT    | `/api/requirements/{id}` | Editar (el equipo o quien lo registró; no si está cerrado) |
 | POST   | `/api/requirements/{id}/progress` | Registrar un avance. Formulario multipart: `description`, `percent` (0 a 100) y `files` (imágenes o videos) (ADMIN y SUPERVISOR) |
 | POST   | `/api/requirements/{id}/risks` | Registrar un riesgo `{description, level, mitigation?}` (ADMIN y SUPERVISOR) |
 | PUT    | `/api/risks/{id}/mitigate` | Marcar un riesgo como mitigado `{mitigation?}` (ADMIN y SUPERVISOR) |
 | POST   | `/api/requirements/{id}/close` | Cerrar `{note?}` (ADMIN y SUPERVISOR) |
-| GET    | `/api/progress?from=&to=&page=0&size=20` | Avances de todos los requerimientos entre dos fechas |
-| GET    | `/api/requirements/export?search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
-| GET    | `/api/reports?page=0&size=10` | Reportes de avance generados, del más reciente al más antiguo |
+| GET    | `/api/progress?projectId=&from=&to=&page=0&size=20` | Avances de los proyectos visibles entre dos fechas |
+| GET    | `/api/requirements/export?projectId=&search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
+| GET    | `/api/reports?projectId=&page=0&size=10` | Reportes de avance de los proyectos visibles, del más reciente al más antiguo |
 | GET    | `/api/reports/{id}` | Un reporte: resumen, cifras, avance por requerimiento, cierres, requerimientos nuevos y riesgos abiertos |
-| GET    | `/api/reports/preview?from=&to=` | Qué cubriría un reporte generado ahora; sin fechas, desde el último reporte (ADMIN y SUPERVISOR) |
-| POST   | `/api/reports` | Generar `{name?, from?, to?}`; sin fechas cubre desde el último reporte. La IA redacta el resumen (ADMIN y SUPERVISOR) |
+| GET    | `/api/reports/preview?projectId=&from=&to=` | Qué cubriría un reporte de ese proyecto generado ahora; sin fechas, desde su último reporte (ADMIN y SUPERVISOR) |
+| POST   | `/api/reports` | Generar `{projectId, name?, from?, to?}`; sin fechas cubre desde el último reporte del proyecto. La IA redacta el resumen (ADMIN y SUPERVISOR) |
 | POST   | `/api/reports/{id}/summary` | Volver a redactar el resumen con la IA (ADMIN y SUPERVISOR) |
 | DELETE | `/api/reports/{id}` | Eliminar un reporte (ADMIN y SUPERVISOR) |
 | GET    | `/api/files/{id}` | Imagen o video de una evidencia (pública: la protege su identificador aleatorio) |
@@ -87,6 +96,8 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
 | `CORS_ORIGINS` | Direcciones desde las que puede llamar el frontend. Al desplegar, la dirección real del frontend | `http://localhost:*,http://127.0.0.1:*` (cualquier puerto de este equipo) |
+| `DEFAULT_PROJECT`, `DEFAULT_PROJECT_CLIENT` | Proyecto por defecto: se crea al arrancar si no hay ninguno | `BOSS`, `IBR` |
+| `PROJECTS_AUTO_JOIN` | `true` = cada cuenta nueva entra sola en el proyecto por defecto. Con varios proyectos, `false` | `true` |
 | `APP_TIMEZONE` | Zona horaria del negocio: dónde empieza y termina un día en los filtros por fecha y en el Excel | `America/Lima` |
 | `EVIDENCE_MAX_FILE_MB` | Tamaño máximo de cada imagen o video de evidencia, en MB | `25` |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |

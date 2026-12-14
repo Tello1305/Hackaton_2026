@@ -1,6 +1,7 @@
 package com.uai.hackaton_base.modules.reports.application.dto;
 
-import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 
 import java.time.Instant;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.List;
 /** Un reporte completo: su resumen y todo lo que pasó en el periodo. */
 public record ReportDetailResponse(
         Long id,
+        ProjectSummary project,
         String name,
         Instant periodStart,
         Instant periodEnd,

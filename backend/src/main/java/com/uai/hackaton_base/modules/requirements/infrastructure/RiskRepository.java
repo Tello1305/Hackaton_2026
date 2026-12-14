@@ -20,19 +20,20 @@ public interface RiskRepository extends JpaRepository<Risk, Long> {
     List<Risk> findByRequirementIdInOrderByCreatedAtAscIdAsc(Collection<Long> requirementIds);
 
     /**
-     * Riesgos que seguían abiertos en un instante dado, de requerimientos que aún no estaban cerrados.
-     * Sirve para reconstruir cómo estaban los riesgos al terminar un periodo.
+     * Riesgos de unos proyectos que seguían abiertos en un instante dado, de requerimientos que aún
+     * no estaban cerrados. Sirve para reconstruir cómo estaban los riesgos al terminar un periodo.
      */
     @Query("""
-            select r from Risk r join fetch r.requirement q join fetch r.createdBy
-            where r.createdAt < :at
+            select r from Risk r join fetch r.requirement q join fetch q.project join fetch r.createdBy
+            where q.project.id in :projectIds
+              and r.createdAt < :at
               and (r.mitigatedAt is null or r.mitigatedAt >= :at)
               and (q.closedAt is null or q.closedAt >= :at)
             order by r.createdAt asc, r.id asc
             """)
-    List<Risk> findOpenAt(@Param("at") Instant at);
+    List<Risk> findOpenAt(@Param("projectIds") Collection<Long> projectIds, @Param("at") Instant at);
 
-    long countByMitigatedAtGreaterThanEqualAndMitigatedAtLessThan(Instant start, Instant end);
+    long countByRequirementProjectIdAndMitigatedAtGreaterThanEqualAndMitigatedAtLessThan(Long projectId, Instant start, Instant end);
 
     /** Cuántos riesgos en ese estado tiene cada requerimiento. Devuelve filas [idRequerimiento, cantidad]. */
     @Query("""

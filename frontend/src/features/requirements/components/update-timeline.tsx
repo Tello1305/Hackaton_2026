@@ -37,6 +37,7 @@ export function UpdateTimeline({ updates, showRequirement }: UpdateTimelineProps
               {showRequirement && (
                 <Link to={`/requerimientos/${update.requirementId}`} className="mt-0.5 inline-block text-sm text-brand-strong underline-offset-4 hover:underline">
                   <span className="tabular font-medium">{update.requirementCode}</span> {update.requirementTitle}
+                  {update.projectName && <span className="text-muted"> ({update.projectName})</span>}
                 </Link>
               )}
               <p className="mt-1.5 max-w-prose whitespace-pre-line">{update.description}</p>

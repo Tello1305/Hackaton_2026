@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.requirements.application;
 
+import java.util.Collection;
 import com.uai.hackaton_base.modules.requirements.application.dto.RequirementFilter;
 import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
@@ -26,9 +27,11 @@ final class RequirementSpecifications {
     private RequirementSpecifications() {
     }
 
-    static Specification<Requirement> matching(RequirementFilter filter, DateRange range) {
+    /** @param projectIds proyectos en los que se busca (los que la persona puede ver); nunca vacío */
+    static Specification<Requirement> matching(RequirementFilter filter, DateRange range, Collection<Long> projectIds) {
         return (root, query, cb) -> {
             List<Predicate> conditions = new ArrayList<>();
+            conditions.add(root.get("project").get("id").in(projectIds));
 
             if (filter.status() != null) {
                 conditions.add(cb.equal(root.get("status"), filter.status()));

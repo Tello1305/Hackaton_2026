@@ -14,6 +14,12 @@ public record RequirementFilter(
         RequirementStatus status,
         Priority priority,
         LocalDate from,
-        LocalDate to
+        LocalDate to,
+        /** Solo los de este proyecto. Vacío = todos los proyectos que la persona puede ver. */
+        Long projectId
 ) {
+
+    public RequirementFilter(String search, RequirementStatus status, Priority priority, LocalDate from, LocalDate to) {
+        this(search, status, priority, from, to, null);
+    }
 }

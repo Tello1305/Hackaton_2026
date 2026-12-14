@@ -1,5 +1,7 @@
 package com.uai.hackaton_base.modules.auth.application;
 
+import com.uai.hackaton_base.modules.users.application.UserCreatedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import com.uai.hackaton_base.modules.auth.application.dto.AuthResponse;
 import com.uai.hackaton_base.modules.auth.application.dto.ChangePasswordRequest;
 import com.uai.hackaton_base.modules.auth.application.dto.LoginRequest;
@@ -30,6 +32,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ApplicationEventPublisher events;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
 
@@ -48,7 +51,8 @@ public class AuthService {
                 .role(Role.USER)
                 .build();
 
-        User saved = userRepository.save(user);
+        User saved = userRepository.saveAndFlush(user);
+        events.publishEvent(new UserCreatedEvent(saved.getId()));
         return new AuthResponse(jwtService.generateToken(saved), AuthResponse.UserSummary.from(saved));
     }
 

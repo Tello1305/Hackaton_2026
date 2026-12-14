@@ -1,3 +1,4 @@
+import type { ProjectRef } from '@/features/projects/types'
 import type { Person, Priority, ProgressUpdate, RiskLevel } from '@/features/requirements/types'
 
 /** Las cifras de un periodo. */
@@ -13,6 +14,8 @@ export interface ReportStats {
 /** Un reporte tal como llega en la lista. periodStart es null cuando cubre desde el inicio del proyecto. */
 export interface ReportSummary {
   id: number
+  /** Proyecto del que trata el reporte. */
+  project: ProjectRef | null
   name: string
   periodStart: string | null
   periodEnd: string
@@ -69,6 +72,7 @@ export interface OpenRisk {
 /** Un reporte completo: su resumen y todo lo que pasó en el periodo. */
 export interface ReportDetail {
   id: number
+  project: ProjectRef | null
   name: string
   periodStart: string | null
   periodEnd: string
@@ -95,6 +99,8 @@ export interface ReportPreview {
 }
 
 export interface ReportInput {
+  /** Proyecto del que se genera el reporte. */
+  projectId: number
   name?: string
   from?: string
   to?: string

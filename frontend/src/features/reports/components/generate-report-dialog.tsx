@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useProjects } from '@/features/projects/hooks'
 import { DateRangeFilter } from '@/features/requirements/components/date-range-filter'
 import type { DateRange } from '@/features/requirements/types'
 import { errorMessage } from '@/lib/api-error'
@@ -19,26 +21,34 @@ type Mode = 'sinceLast' | 'dates'
 interface GenerateReportDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Proyecto que aparece ya elegido (por ejemplo, el del filtro de la lista). */
+  defaultProjectId?: number
 }
 
 /**
  * Ventana para generar un reporte. Antes de confirmar muestra qué periodo cubrirá y cuánta actividad hay.
  * Por defecto continúa donde terminó el reporte anterior.
  */
-export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialogProps) {
+export function GenerateReportDialog({ open, onOpenChange, defaultProjectId }: GenerateReportDialogProps) {
   const navigate = useNavigate()
   const { generate } = useReportMutations()
+  const projects = useProjects()
+  // Lo elegido a mano en esta ventana; si no se ha tocado, vale el proyecto por defecto o el único que hay
+  const [chosenProject, setChosenProject] = useState<string>()
+  const onlyProjectId = projects.data?.length === 1 ? projects.data[0].id : undefined
+  const projectId = chosenProject ? Number(chosenProject) : (defaultProjectId ?? onlyProjectId)
   const [name, setName] = useState('')
   const [mode, setMode] = useState<Mode>('sinceLast')
   const [dates, setDates] = useState<DateRange>({ from: '', to: '' })
 
   const range = mode === 'dates' ? { from: dates.from || undefined, to: dates.to || undefined } : {}
   const datesMissing = mode === 'dates' && !dates.from && !dates.to
-  const preview = useReportPreview(range, open && !datesMissing)
+  const preview = useReportPreview({ projectId, ...range }, open && !datesMissing)
 
   // Al cerrar la ventana se descarta lo escrito
   const changeOpen = (next: boolean) => {
     if (!next) {
+      setChosenProject(undefined)
       setName('')
       setMode('sinceLast')
       setDates({ from: '', to: '' })
@@ -47,8 +57,9 @@ export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialo
   }
 
   const submit = async () => {
+    if (projectId === undefined) return
     try {
-      const report = await generate.mutateAsync({ name: name.trim() || undefined, ...range })
+      const report = await generate.mutateAsync({ projectId, name: name.trim() || undefined, ...range })
       toast.success(report.aiGenerated ? 'Reporte generado, con el resumen redactado por la IA' : 'Reporte generado con el resumen automático')
       changeOpen(false)
       navigate(`/reportes/${report.id}`)
@@ -58,7 +69,7 @@ export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialo
   }
 
   const stats = preview.data?.stats
-  const canGenerate = !datesMissing && preview.data?.hasActivity === true
+  const canGenerate = projectId !== undefined && !datesMissing && preview.data?.hasActivity === true
 
   return (
     <Dialog
@@ -79,6 +90,16 @@ export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialo
       }
     >
       <div className="space-y-5 pb-2">
+        {(projects.data?.length ?? 0) > 1 && (
+          <FormField label="Proyecto">
+            <Select
+              options={(projects.data ?? []).map((project) => ({ value: String(project.id), label: project.name }))}
+              value={projectId === undefined ? undefined : String(projectId)}
+              onValueChange={setChosenProject}
+              placeholder="Elige un proyecto"
+            />
+          </FormField>
+        )}
         <FormField label="Nombre" hint="Opcional. Por ejemplo, el despliegue al que corresponde.">
           <Input value={name} maxLength={150} onChange={(event) => setName(event.target.value)} placeholder="Despliegue 1.4" autoComplete="off" />
         </FormField>
@@ -90,7 +111,7 @@ export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialo
               <input type="radio" name="report-period" checked={mode === 'sinceLast'} onChange={() => setMode('sinceLast')} className="mt-1 accent-brand-strong" />
               <span>
                 <span className="block text-sm font-medium">Desde el último reporte</span>
-                <span className="block text-sm text-muted">Continúa donde terminó el anterior: nada queda fuera ni se repite.</span>
+                <span className="block text-sm text-muted">Continúa donde terminó el anterior de este proyecto: nada queda fuera ni se repite.</span>
               </span>
             </label>
             <div className="rounded-control bg-canvas px-4 py-3">
@@ -108,7 +129,9 @@ export function GenerateReportDialog({ open, onOpenChange }: GenerateReportDialo
         </fieldset>
 
         <div aria-live="polite">
-          {datesMissing ? (
+          {projectId === undefined ? (
+            <p className="text-sm text-muted">Elige el proyecto del que quieres el reporte.</p>
+          ) : datesMissing ? (
             <p className="text-sm text-muted">Elige al menos una fecha.</p>
           ) : preview.isPending ? (
             <Skeleton className="h-16 w-full" />

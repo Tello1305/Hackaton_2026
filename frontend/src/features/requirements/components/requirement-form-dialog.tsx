@@ -8,11 +8,13 @@ import { Dialog } from '@/components/ui/dialog'
 import { FormField } from '@/components/ui/form-field'
 import { Input, Textarea } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
+import { useProjects } from '@/features/projects/hooks'
 import { applyFieldErrors, errorMessage } from '@/lib/api-error'
 import { useRequirementMutations } from '../hooks'
 import { PRIORITIES, PRIORITY_LABELS, type RequirementDetail } from '../types'
 
 const schema = z.object({
+  projectId: z.string().min(1, 'Elige un proyecto'),
   title: z.string().trim().min(1, 'Escribe un título').max(150, 'Usa 150 caracteres como máximo'),
   description: z.string().max(4000, 'Usa 4000 caracteres como máximo'),
   priority: z.enum(PRIORITIES),
@@ -25,14 +27,19 @@ interface RequirementFormDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** Requerimiento a editar. Si no se pasa, el formulario registra uno nuevo. */
-  requirement?: Pick<RequirementDetail, 'id' | 'title' | 'description' | 'priority'>
+  requirement?: Pick<RequirementDetail, 'id' | 'title' | 'description' | 'priority' | 'project'>
+  /** Al registrar uno nuevo: proyecto que aparece ya elegido (por ejemplo, el del filtro de la lista). */
+  defaultProjectId?: number
   /** Se llama al registrar uno nuevo, con el requerimiento ya guardado. */
   onCreated?: (created: RequirementDetail) => void
 }
 
-export function RequirementFormDialog({ open, onOpenChange, requirement, onCreated }: RequirementFormDialogProps) {
+export function RequirementFormDialog({ open, onOpenChange, requirement, defaultProjectId, onCreated }: RequirementFormDialogProps) {
   const { create, update } = useRequirementMutations()
+  const projects = useProjects()
   const isEditing = requirement !== undefined
+  // Solo se registran requerimientos en proyectos activos
+  const activeProjects = projects.data?.filter((project) => project.status === 'ACTIVE') ?? []
   const {
     register,
     control,
@@ -42,17 +49,22 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, onCreat
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({ resolver: zodResolver(schema) })
 
+  const onlyProjectId = activeProjects.length === 1 ? activeProjects[0].id : undefined
   useEffect(() => {
-    if (open) reset({ title: requirement?.title ?? '', description: requirement?.description ?? '', priority: requirement?.priority ?? 'MEDIUM' })
-  }, [open, requirement, reset])
+    if (open) {
+      const projectId = requirement?.project?.id ?? defaultProjectId ?? onlyProjectId
+      reset({ projectId: projectId ? String(projectId) : '', title: requirement?.title ?? '', description: requirement?.description ?? '', priority: requirement?.priority ?? 'MEDIUM' })
+    }
+  }, [open, requirement, defaultProjectId, onlyProjectId, reset])
 
-  const onSubmit = handleSubmit(async (values) => {
+  const onSubmit = handleSubmit(async ({ projectId, ...rest }) => {
+    const input = { ...rest, projectId: Number(projectId) }
     try {
       if (isEditing) {
-        await update.mutateAsync({ id: requirement.id, input: values })
+        await update.mutateAsync({ id: requirement.id, input })
         toast.success('Requerimiento actualizado')
       } else {
-        const created = await create.mutateAsync(values)
+        const created = await create.mutateAsync(input)
         toast.success(`Requerimiento ${created.code} registrado`)
         onCreated?.(created)
       }
@@ -80,6 +92,26 @@ export function RequirementFormDialog({ open, onOpenChange, requirement, onCreat
       }
     >
       <form id="requirement-form" onSubmit={onSubmit} noValidate className="space-y-4 pb-2">
+        {isEditing ? (
+          <p className="text-sm text-muted">
+            Proyecto: <span className="font-medium text-ink">{requirement.project?.name ?? 'Sin proyecto'}</span>
+          </p>
+        ) : (
+          <Controller
+            control={control}
+            name="projectId"
+            render={({ field }) => (
+              <FormField label="Proyecto" error={errors.projectId?.message}>
+                <Select
+                  options={activeProjects.map((project) => ({ value: String(project.id), label: project.name }))}
+                  value={field.value || undefined}
+                  onValueChange={field.onChange}
+                  placeholder="Elige un proyecto"
+                />
+              </FormField>
+            )}
+          />
+        )}
         <FormField label="Título" error={errors.title?.message}>
           <Input autoComplete="off" placeholder="Reporte de ventas por tienda" {...register('title')} />
         </FormField>

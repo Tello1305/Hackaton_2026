@@ -5,6 +5,7 @@ import com.uai.hackaton_base.modules.ai.application.tools.RequirementTools;
 import com.uai.hackaton_base.support.ApiTestSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.support.ToolCallbacks;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,8 +17,10 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -35,6 +38,7 @@ class RequirementToolsTest extends ApiTestSupport {
     private JdbcTemplate jdbc;
 
     private static boolean seeded;
+    private static Long adminId;
     private static Integer sales;
     private static Integer stock;
     private static Integer old;
@@ -46,6 +50,8 @@ class RequirementToolsTest extends ApiTestSupport {
         }
         seeded = true;
         String admin = adminToken();
+        adminId = JsonPath.<Integer>read(mockMvc.perform(withToken(get("/api/auth/me"), admin))
+                .andReturn().getResponse().getContentAsString(), "$.data.id").longValue();
         sales = create(admin, "Reporte de ventas por tienda", "HIGH");
         stock = create(admin, "Control de stock", "MEDIUM");
         old = create(admin, "Pedido antiguo sin movimiento", "LOW");
@@ -59,17 +65,17 @@ class RequirementToolsTest extends ApiTestSupport {
                 {"note": "Conforme"}
                 """)).andExpect(status().isOk());
         mockMvc.perform(json(withToken(post("/api/reports"), admin), """
-                {"name": "Despliegue 1.4"}
-                """)).andExpect(status().isCreated());
+                {"projectId": %d, "name": "Despliegue 1.4"}
+                """.formatted(projectId()))).andExpect(status().isCreated());
         // Un requerimiento que lleva un mes sin actividad
         OffsetDateTime monthAgo = OffsetDateTime.now().minusDays(30);
         jdbc.update("update app.requirements set created_at = ?, updated_at = ? where id = ?", monthAgo, monthAgo, old);
     }
 
     @Test
-    void elAsistenteTieneLasSeisConsultas() {
+    void elAsistenteTieneLasSieteConsultas() {
         assertThat(tools()).extracting(tool -> tool.getToolDefinition().name()).containsExactlyInAnyOrder(
-                "resumenDelProyecto", "buscarRequerimientos", "verRequerimiento",
+                "misProyectos", "resumenDelProyecto", "buscarRequerimientos", "verRequerimiento",
                 "avancesPorFecha", "riesgosAbiertos", "ultimosReportes");
     }
 
@@ -135,7 +141,7 @@ class RequirementToolsTest extends ApiTestSupport {
         assertThat(JsonPath.<String>read(closed, "$.notaDeCierre")).isEqualTo("Conforme");
 
         assertThat(JsonPath.<String>read(call("verRequerimiento", "{\"codigo\": \"REQ-999\"}"), "$.aviso"))
-                .isEqualTo("No existe ningún requerimiento con el código REQ-999");
+                .isEqualTo("No existe ningún requerimiento con el código REQ-999 en tus proyectos");
         assertThat(JsonPath.<String>read(call("verRequerimiento", "{\"codigo\": \"el de ventas\"}"), "$.aviso"))
                 .contains("no es un código válido");
     }
@@ -180,7 +186,7 @@ class RequirementToolsTest extends ApiTestSupport {
 
     private String call(String name, String arguments) {
         return Arrays.stream(tools()).filter(tool -> tool.getToolDefinition().name().equals(name))
-                .findFirst().orElseThrow().call(arguments);
+                .findFirst().orElseThrow().call(arguments, new ToolContext(Map.of(RequirementTools.USER_ID, adminId)));
     }
 
     private static String code(Integer id) {
@@ -189,8 +195,8 @@ class RequirementToolsTest extends ApiTestSupport {
 
     private Integer create(String token, String title, String priority) throws Exception {
         String body = mockMvc.perform(json(withToken(post("/api/requirements"), token), """
-                        {"title": "%s", "description": "Detalle", "priority": "%s"}
-                        """.formatted(title, priority)))
+                        {"projectId": %d, "title": "%s", "description": "Detalle", "priority": "%s"}
+                        """.formatted(projectId(), title, priority)))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return JsonPath.read(body, "$.data.id");

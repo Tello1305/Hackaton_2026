@@ -1,4 +1,4 @@
-package com.uai.hackaton_base.modules.requirements.application.dto;
+package com.uai.hackaton_base.modules.users.application.dto;
 
 import com.uai.hackaton_base.modules.users.domain.User;
 

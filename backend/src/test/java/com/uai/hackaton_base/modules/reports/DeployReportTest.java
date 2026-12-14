@@ -64,7 +64,7 @@ class DeployReportTest extends ReportTestSupport {
     @Order(1)
     void sinActividadNoHayNadaQueReportar() throws Exception {
         String admin = adminToken();
-        mockMvc.perform(withToken(get("/api/reports/preview"), admin))
+        mockMvc.perform(withToken(get("/api/reports/preview").param("projectId", projectId().toString()), admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.hasActivity").value(false))
                 .andExpect(jsonPath("$.data.periodStart").doesNotExist())
@@ -90,7 +90,7 @@ class DeployReportTest extends ReportTestSupport {
                 {"note": "Conforme"}
                 """)).andExpect(status().isOk());
 
-        mockMvc.perform(withToken(get("/api/reports/preview"), admin))
+        mockMvc.perform(withToken(get("/api/reports/preview").param("projectId", projectId().toString()), admin))
                 .andExpect(jsonPath("$.data.hasActivity").value(true))
                 .andExpect(jsonPath("$.data.stats.updates").value(3));
 
@@ -244,7 +244,7 @@ class DeployReportTest extends ReportTestSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.summary").value(AI_TEXT));
         generate(client, "{}").andExpect(status().isForbidden());
-        mockMvc.perform(withToken(get("/api/reports/preview"), client)).andExpect(status().isForbidden());
+        mockMvc.perform(withToken(get("/api/reports/preview").param("projectId", projectId().toString()), client)).andExpect(status().isForbidden());
         mockMvc.perform(withToken(post("/api/reports/" + firstReport + "/summary"), client)).andExpect(status().isForbidden());
         mockMvc.perform(withToken(delete("/api/reports/" + firstReport), client)).andExpect(status().isForbidden());
         mockMvc.perform(get("/api/reports")).andExpect(status().isUnauthorized());

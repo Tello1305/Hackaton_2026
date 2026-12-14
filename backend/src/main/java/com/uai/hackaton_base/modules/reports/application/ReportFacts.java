@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.reports.application;
 
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
 import com.uai.hackaton_base.modules.reports.application.dto.ClosedRequirement;
 import com.uai.hackaton_base.modules.reports.application.dto.NewRequirement;
 import com.uai.hackaton_base.modules.reports.application.dto.OpenRisk;
@@ -11,6 +12,7 @@ import java.util.List;
 
 /** Todo lo que pasó en un periodo, leído del historial. Es la materia prima de un reporte. */
 public record ReportFacts(
+        ProjectSummary project,
         Instant periodStart,
         Instant periodEnd,
         ReportStats stats,

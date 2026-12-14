@@ -8,6 +8,7 @@ import { RegisterPage } from '@/features/auth/pages/register-page'
 import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { NotFoundPage } from '@/features/errors/pages/not-found-page'
 import { ItemsPage } from '@/features/items/pages/items-page'
+import { ProjectsPage } from '@/features/projects/pages/projects-page'
 import { ReportDetailPage } from '@/features/reports/pages/report-detail-page'
 import { ReportsPage } from '@/features/reports/pages/reports-page'
 import { RequirementDetailPage } from '@/features/requirements/pages/requirement-detail-page'
@@ -45,8 +46,9 @@ export const router = createBrowserRouter([
           {
             element: <AppLayout />,
             children: [
-              // La pantalla de inicio es la lista de requerimientos
-              { path: '/', element: <Navigate to="/requerimientos" replace /> },
+              // La pantalla de inicio es la de proyectos: cada uno con cómo va
+              { path: '/', element: <Navigate to="/proyectos" replace /> },
+              { path: '/proyectos', element: <ProjectsPage /> },
               { path: '/requerimientos', element: <RequirementsPage /> },
               { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
               { path: '/seguimiento', element: <TrackingPage /> },

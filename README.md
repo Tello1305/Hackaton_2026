@@ -3,6 +3,7 @@
 Solución al reto "Trazabilidad de requerimientos en tiempo real para BOSS" (Waytech Perú, Hackathon UAI 2026).
 El cliente registra sus requerimientos; el equipo registra cada avance con imágenes y videos, los riesgos y el cierre;
 todos ven el porcentaje de avance al momento, filtran por fecha y exportan a Excel.
+Todo se organiza por **proyectos**: cada persona ve solo los proyectos en los que participa.
 
 Está construido sobre una base con inicio de sesión con roles, administración de usuarios y un asistente de IA.
 
@@ -63,18 +64,22 @@ En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
 | Tabla | Qué guarda |
 |---|---|
 | `users` | Las personas que entran al sistema, con su rol y su número de WhatsApp |
-| `requirements` | Los requerimientos del cliente: prioridad, estado, porcentaje de avance y cierre |
+| `projects` | Los proyectos: el sistema que se construye para un cliente |
+| `project_members` | Qué personas pueden ver cada proyecto |
+| `requirements` | Los requerimientos de cada proyecto: prioridad, estado, porcentaje de avance y cierre |
 | `progress_updates` | Los avances de cada requerimiento. Juntos son su historial |
 | `evidences` | Las imágenes y videos de cada avance (nombre, tipo y tamaño) |
 | `evidence_contents` | El archivo de cada evidencia. Va aparte para no cargarlo al listar |
 | `risks` | Los riesgos de cada requerimiento |
-| `deploy_reports` | Los reportes de avance generados, con su periodo y su resumen |
+| `deploy_reports` | Los reportes de avance de cada proyecto, con su periodo y su resumen |
 | `items` | Tabla de ejemplo de la plantilla; no forma parte del reto |
 
 ```
-users ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
-              │
-              └──< risks                       users ──< deploy_reports
+projects ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
+   │              │
+   │              └──< risks
+   ├──< deploy_reports
+   └──< project_members >── users
 ```
 
 El backend crea y actualiza estas tablas solo, al arrancar. Además, la base completa está escrita en
@@ -164,13 +169,40 @@ Es la respuesta al problema central del reto: el reporte que hoy tarda de 1 a 4 
 
 Las instrucciones de redacción de la IA están en `backend/src/main/resources/prompts/reporte.txt`.
 
+## Proyectos
+
+Un proyecto es el sistema que se construye para un cliente (por ejemplo, BOSS para IBR). Agrupa sus requerimientos
+y sus reportes, y tiene **miembros**: las personas que pueden verlo.
+
+- **Quién ve qué:** la gerencia ve todos los proyectos. El equipo técnico y los clientes ven solo los proyectos de los
+  que son miembros, y dentro de ellos todo: requerimientos, avances, riesgos y reportes. Lo de otros proyectos no
+  aparece en las listas, ni en el Excel, ni en el asistente, y abrirlo por su dirección devuelve "acceso denegado".
+- **Quién los gestiona:** la gerencia los crea, los edita, elige sus miembros y los archiva, desde la pantalla Proyectos.
+- **Un proyecto archivado** se sigue pudiendo consultar, pero ya no admite requerimientos nuevos.
+- **Cada reporte es de un proyecto.** "Desde el último reporte" significa el último de ese proyecto.
+- **La pantalla Proyectos es el inicio:** muestra cada proyecto con su avance promedio, cuántos requerimientos tiene
+  en cada estado, sus riesgos abiertos y los que llevan 7 días sin actividad.
+- **Hoy hay un solo proyecto, BOSS (cliente IBR), y el sistema se comporta como si no hubiera proyectos:** el backend
+  lo crea al arrancar, cada cuenta nueva entra sola como miembro, y con un solo proyecto las pantallas no muestran
+  ni el filtro ni la columna de proyecto. Lo registrado antes de que existieran los proyectos pasa solo a BOSS.
+- **Para pasar a varios proyectos no hay que tocar código:** crea los demás en la pantalla Proyectos, elige sus
+  miembros y pon `PROJECTS_AUTO_JOIN=false` en `backend/.env` para que las cuentas nuevas ya no entren solas en BOSS.
+
+La regla de acceso está en un solo sitio: `modules/projects/application/ProjectAccessService.java`.
+
 ## Roles
 
 | Rol | En pantalla | Puede |
 |---|---|---|
-| `ADMIN` | Gerencia | Todo: ver, registrar avances, riesgos y cierres, y administrar usuarios |
-| `SUPERVISOR` | Equipo técnico | Ver todo y registrar avances, riesgos y cierres; no administra usuarios |
-| `USER` | Cliente | Registrar requerimientos, editar los suyos y consultar avances, riesgos y cierre. Es el rol de quien se registra por su cuenta |
+| `ADMIN` | Gerencia | Todo, en todos los proyectos: crear proyectos y elegir sus miembros, registrar avances, riesgos y cierres, **eliminar requerimientos** y administrar usuarios |
+| `SUPERVISOR` | Equipo técnico | En sus proyectos: ver todo y registrar avances, riesgos, cierres y reportes. No crea proyectos ni administra usuarios |
+| `USER` | Cliente | En sus proyectos: registrar requerimientos, editar los suyos y consultar avances, riesgos, cierre y reportes. Es el rol de quien se registra por su cuenta |
+
+Una cuenta nueva entra sola en el proyecto BOSS. Con `PROJECTS_AUTO_JOIN=false`, no ve nada hasta que la gerencia
+la añade a un proyecto.
+
+**Borrar:** los avances y los riesgos no se borran nunca. Un requerimiento solo lo puede eliminar la gerencia, y se va
+con sus avances, sus evidencias y sus riesgos; está pensado para lo que se registró por error.
 
 - En el **backend** un permiso se pone con `@PreAuthorize("hasRole('ADMIN')")` sobre el controller o el método.
 - En el **frontend** una ruta se protege con `<ProtectedRoute roles={['ADMIN']} />` y un botón se oculta con `<Can roles={[...]}>`.
@@ -210,7 +242,10 @@ Las vistas están en el esquema `bot`, con nombres y valores en español, las fe
 
 | Vista | Para responder |
 |---|---|
-| `bot.resumen` | "¿Cómo va el proyecto?" (una fila: totales por estado, avance promedio, riesgos abiertos) |
+| `bot.proyectos` | Qué proyectos hay, con su cliente y su estado |
+| `bot.miembros` | Qué proyectos puede ver cada persona (una fila por persona y proyecto) |
+| `bot.resumen_por_proyecto` | "¿Cómo va el proyecto?" (una fila por proyecto: totales por estado, avance promedio, riesgos abiertos) |
+| `bot.resumen` | Lo mismo, sumando todos los proyectos |
 | `bot.requerimientos` | "¿Cómo va REQ-012?", "¿cuáles están pendientes?" |
 | `bot.avances` | "¿Qué se avanzó hoy / esta semana?" |
 | `bot.evidencias` | Qué imágenes y videos tiene cada avance |
@@ -237,22 +272,37 @@ alter role n8n_lector with login password 'UNA-CONTRASEÑA-LARGA-Y-NUEVA';
 | Password | La que pusiste al activarlo |
 | SSL | Activado (`require`) |
 
+Las vistas `requerimientos`, `avances`, `riesgos` y `reportes` traen las columnas `proyecto` y `proyecto_id`.
+
+**Importante:** las vistas no filtran por persona. Para que el bot respete lo mismo que el sistema, cada consulta debe
+limitarse a los proyectos de quien escribe, que salen de `bot.miembros` por su número.
+
 Consultas de ejemplo:
 
 ```sql
--- Quién escribe (el número llega de WhatsApp; guárdalo con + y código de país)
-select nombre, rol from bot.usuarios where telefono = '+51987654321' and activo;
+-- Quién escribe y qué proyectos puede ver (el número llega de WhatsApp; con + y código de país)
+select nombre, rol, proyecto_id, proyecto from bot.miembros where telefono = '+51987654321' and activo;
 
--- Cómo va un requerimiento
-select codigo, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos where codigo = 'REQ-001';
+-- Cómo van sus proyectos
+select proyecto, total, pendientes, en_progreso, cerrados, avance_promedio_de_los_abiertos, riesgos_abiertos
+from bot.resumen_por_proyecto
+where proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
 
--- Qué se avanzó en los últimos 7 días
-select fecha, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
-where fecha >= (select hoy from bot.resumen) - 6 order by fecha desc;
+-- Cómo va un requerimiento (solo si es de uno de sus proyectos)
+select codigo, proyecto, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos
+where codigo = 'REQ-001'
+  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
 
--- Riesgos que necesitan atención
-select codigo, requerimiento, nivel, descripcion, plan_de_mitigacion from bot.riesgos
-where estado = 'Abierto' and not requerimiento_cerrado;
+-- Qué se avanzó en sus proyectos en los últimos 7 días
+select fecha, proyecto, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
+where fecha >= (select hoy from bot.resumen) - 6
+  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo)
+order by fecha desc;
+
+-- Riesgos que necesitan atención en sus proyectos
+select proyecto, codigo, requerimiento, nivel, descripcion, plan_de_mitigacion from bot.riesgos
+where estado = 'Abierto' and not requerimiento_cerrado
+  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
 ```
 
 A tener en cuenta:
@@ -289,12 +339,14 @@ Qué hace hoy la IA y dónde está:
 
 ### Qué sabe responder el asistente
 
-El asistente contesta con los datos reales del sistema. Solo consulta: no registra ni cambia nada, así que
-cualquier rol puede usarlo sin riesgo. Tiene seis consultas:
+El asistente contesta con los datos reales del sistema. Solo consulta: no registra ni cambia nada. Cada consulta se
+hace en nombre de quien conversa, así que solo responde sobre los proyectos que esa persona puede ver.
+Casi todas aceptan el nombre de un proyecto para quedarse solo con ese. Tiene siete consultas:
 
 | Pregunta de ejemplo | Consulta que usa |
 |---|---|
-| "¿Cómo va el proyecto?" | `resumenDelProyecto`: totales por estado, avance promedio, riesgos abiertos y requerimientos sin actividad en 7 días |
+| "¿Qué proyectos tengo?" | `misProyectos`: cada proyecto con su cliente y sus cifras |
+| "¿Cómo va BOSS?" | `resumenDelProyecto`: totales por estado, avance promedio, riesgos abiertos y requerimientos sin actividad en 7 días |
 | "¿Cuáles están pendientes?", "busca el de ventas" | `buscarRequerimientos`: por texto, estado, prioridad o fechas |
 | "¿Cómo va REQ-012?" | `verRequerimiento`: detalle, últimos avances, riesgos y cierre |
 | "¿Qué se avanzó esta semana?" | `avancesPorFecha`: por rango; sin fechas, los últimos 7 días |
@@ -323,6 +375,7 @@ shared/                 lo común a todo el sistema
 modules/                un módulo por tema
   auth/                 registro, inicio de sesión, mi perfil
   users/                administración de usuarios y roles
+  projects/             proyectos, sus miembros y la regla de quién ve qué
   requirements/         requerimientos, avances con evidencias, riesgos, cierre y Excel
   reports/              reportes de avance por periodo, con el resumen redactado por la IA
   items/                CRUD DE EJEMPLO (plantilla para copiar)
@@ -347,6 +400,7 @@ config/                 nombre del sistema (app.ts) y menú lateral (navigation.
 features/               un módulo por tema, igual que en el backend
   auth/                 sesión, login, registro, perfil, protección por rol
   users/                pantalla de usuarios
+  projects/             pantalla de proyectos (el inicio) y el filtro por proyecto de las demás
   requirements/         requerimientos, detalle con avances y evidencias, seguimiento por fecha
   reports/              lista de reportes, generación y vista del reporte
   items/                CRUD DE EJEMPLO (plantilla para copiar), en /items
@@ -420,4 +474,7 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
   Sin clave, los reportes se generan con el resumen automático.
 - Si el frontend se publica en internet, pon su dirección en `CORS_ORIGINS` (por ejemplo `https://mi-app.vercel.app`).
   En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
-- Crea las cuentas de la demo desde la pantalla Usuarios: una de Equipo técnico y una de Cliente, para mostrar qué ve cada rol.
+- Crea las cuentas de la demo desde la pantalla Usuarios (una de Equipo técnico y una de Cliente), para mostrar
+  qué ve cada rol. Entran solas en el proyecto BOSS.
+- Para no enseñar pantallas vacías, `backend/database/datos-demo.sql` carga un proyecto de ejemplo ("BOSS" para IBR)
+  con requerimientos, avances, riesgos y un reporte. No toca lo que ya exista.

@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.requirements.application.dto;
 
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.domain.Risk;
 import com.uai.hackaton_base.modules.requirements.domain.RiskLevel;
 import com.uai.hackaton_base.modules.requirements.domain.RiskStatus;

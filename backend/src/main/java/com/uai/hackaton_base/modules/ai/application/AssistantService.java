@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -57,6 +58,7 @@ public class AssistantService {
         try {
             String reply = chatClient.prompt()
                     .user(request.message())
+                    .toolContext(toolContextOf(user))
                     .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, memoryKey(user, conversationId)))
                     .call()
                     .content();
@@ -71,6 +73,7 @@ public class AssistantService {
         aiSettings.requireConfigured();
         return chatClient.prompt()
                 .user(message)
+                .toolContext(toolContextOf(user))
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, memoryKey(user, conversationId)))
                 .stream()
                 .content()
@@ -84,6 +87,11 @@ public class AssistantService {
 
     public String resolveConversationId(String conversationId) {
         return StringUtils.hasText(conversationId) ? conversationId.trim() : UUID.randomUUID().toString();
+    }
+
+    /** Las consultas del asistente se hacen en nombre de quien conversa: así solo ve sus proyectos. */
+    private static Map<String, Object> toolContextOf(User user) {
+        return Map.of(RequirementTools.USER_ID, user.getId());
     }
 
     /** La memoria se guarda por usuario: nadie puede continuar la conversación de otra persona. */

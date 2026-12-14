@@ -31,7 +31,8 @@ import java.time.LocalDate;
 
 /**
  * Rutas de los reportes de avance.
- * Leerlos: cualquier usuario con sesión (el cliente los consulta). Generarlos y borrarlos: solo el equipo.
+ * Cada reporte es de un proyecto, y solo lo ve quien puede ver ese proyecto.
+ * Leerlos: cualquier usuario con acceso (el cliente los consulta). Generarlos y borrarlos: solo el equipo.
  */
 @RestController
 @RequestMapping("/api/reports")
@@ -43,22 +44,27 @@ public class DeployReportController {
     private final DeployReportService reportService;
 
     @GetMapping
-    public ResponseEntity<ApiResponse<Page<ReportSummaryResponse>>> list(@PageableDefault(size = 10) Pageable pageable) {
-        return ResponseEntity.ok(ApiResponse.ok(reportService.list(pageable)));
+    public ResponseEntity<ApiResponse<Page<ReportSummaryResponse>>> list(
+            @RequestParam(required = false) Long projectId,
+            @PageableDefault(size = 10) Pageable pageable,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(reportService.list(pageable, projectId, currentUser)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<ReportDetailResponse>> get(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok(reportService.get(id)));
+    public ResponseEntity<ApiResponse<ReportDetailResponse>> get(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(reportService.get(id, currentUser)));
     }
 
-    /** Qué cubriría un reporte generado ahora. Sin fechas: desde el último reporte. */
+    /** Qué cubriría un reporte de ese proyecto generado ahora. Sin fechas: desde su último reporte. */
     @GetMapping("/preview")
     @PreAuthorize(TEAM_ONLY)
     public ResponseEntity<ApiResponse<ReportPreviewResponse>> preview(
+            @RequestParam(required = false) Long projectId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ResponseEntity.ok(ApiResponse.ok(reportService.preview(from, to)));
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok(reportService.preview(projectId, from, to, currentUser)));
     }
 
     @PostMapping
@@ -67,7 +73,7 @@ public class DeployReportController {
             @Valid @RequestBody(required = false) ReportRequest request,
             @AuthenticationPrincipal User currentUser) {
         ReportDetailResponse created = reportService.generate(
-                request != null ? request : new ReportRequest(null, null, null), currentUser);
+                request != null ? request : new ReportRequest(null, null, null, null), currentUser);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest().path("/{id}").buildAndExpand(created.id()).toUri();
         return ResponseEntity.created(location).body(ApiResponse.ok("Reporte generado", created));
     }
@@ -75,14 +81,15 @@ public class DeployReportController {
     /** Vuelve a redactar el resumen con la IA (por ejemplo, si al generarlo la IA no estaba disponible). */
     @PostMapping("/{id}/summary")
     @PreAuthorize(TEAM_ONLY)
-    public ResponseEntity<ApiResponse<ReportDetailResponse>> rewriteSummary(@PathVariable Long id) {
-        return ResponseEntity.ok(ApiResponse.ok("Resumen redactado con IA", reportService.rewriteSummary(id)));
+    public ResponseEntity<ApiResponse<ReportDetailResponse>> rewriteSummary(
+            @PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        return ResponseEntity.ok(ApiResponse.ok("Resumen redactado con IA", reportService.rewriteSummary(id, currentUser)));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize(TEAM_ONLY)
-    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
-        reportService.delete(id);
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id, @AuthenticationPrincipal User currentUser) {
+        reportService.delete(id, currentUser);
         return ResponseEntity.ok(ApiResponse.ok("Reporte eliminado", null));
     }
 }

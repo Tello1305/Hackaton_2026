@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.requirements.application.dto;
 
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 import com.uai.hackaton_base.modules.requirements.domain.ProgressUpdate;
 import com.uai.hackaton_base.modules.requirements.domain.Requirement;
 
@@ -12,6 +13,7 @@ public record ProgressUpdateResponse(
         Long requirementId,
         String requirementCode,
         String requirementTitle,
+        String projectName,
         String description,
         int percent,
         PersonSummary author,
@@ -26,6 +28,7 @@ public record ProgressUpdateResponse(
                 requirement.getId(),
                 requirement.getCode(),
                 requirement.getTitle(),
+                requirement.getProject() == null ? null : requirement.getProject().getName(),
                 update.getDescription(),
                 update.getPercent(),
                 PersonSummary.from(update.getAuthor()),

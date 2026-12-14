@@ -1,13 +1,15 @@
 package com.uai.hackaton_base.modules.reports.application.dto;
 
+import com.uai.hackaton_base.modules.projects.application.dto.ProjectSummary;
 import com.uai.hackaton_base.modules.reports.domain.DeployReport;
-import com.uai.hackaton_base.modules.requirements.application.dto.PersonSummary;
+import com.uai.hackaton_base.modules.users.application.dto.PersonSummary;
 
 import java.time.Instant;
 
 /** Un reporte tal como se ve en la lista. */
 public record ReportSummaryResponse(
         Long id,
+        ProjectSummary project,
         String name,
         Instant periodStart,
         Instant periodEnd,
@@ -23,6 +25,7 @@ public record ReportSummaryResponse(
     public static ReportSummaryResponse from(DeployReport report) {
         return new ReportSummaryResponse(
                 report.getId(),
+                ProjectSummary.from(report.getProject()),
                 report.getName(),
                 report.getPeriodStart(),
                 report.getPeriodEnd(),

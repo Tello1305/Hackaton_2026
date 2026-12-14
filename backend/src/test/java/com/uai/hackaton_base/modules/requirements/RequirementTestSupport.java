@@ -14,19 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** Atajos para las pruebas de requerimientos: crear personas, requerimientos, avances y riesgos. */
 abstract class RequirementTestSupport extends ApiTestSupport {
 
-    /** Crea un usuario con el rol indicado (USER = cliente, SUPERVISOR = equipo técnico) y devuelve su token. */
-    protected String tokenFor(String email, String role) throws Exception {
-        mockMvc.perform(json(withToken(post("/api/users"), adminToken()), """
-                        {"name": "Persona %s", "email": "%s", "password": "clave123", "role": "%s"}
-                        """.formatted(role, email, role)))
-                .andExpect(status().isCreated());
-        return loginAndGetToken(email, "clave123");
-    }
-
     protected Integer createRequirement(String token, String title) throws Exception {
         MvcResult result = mockMvc.perform(json(withToken(post("/api/requirements"), token), """
-                        {"title": "%s", "description": "Detalle de %s", "priority": "HIGH"}
-                        """.formatted(title, title)))
+                        {"projectId": %d, "title": "%s", "description": "Detalle de %s", "priority": "HIGH"}
+                        """.formatted(projectId(), title, title)))
                 .andExpect(status().isCreated())
                 .andReturn();
         return JsonPath.read(result.getResponse().getContentAsString(), "$.data.id");
