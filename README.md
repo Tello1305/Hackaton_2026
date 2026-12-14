@@ -63,10 +63,10 @@ Supabase aloja **la base de datos**. El backend Java y el frontend se publican e
 1. Crea un proyecto en [supabase.com](https://supabase.com) y guarda la contraseña de la base de datos que te pide.
 2. En el panel, pulsa **Connect**, elige **Session pooler** y la pestaña **JDBC**.
 3. Copia `backend/.env.example` como `backend/.env` y rellena dos datos: la cadena del panel pegada tal cual
-   (deja `[YOUR-PASSWORD]` como está) y, en la otra línea, la contraseña.
+   (deja `[YOUR-DATABASE-PASSWORD]` como está) y, en la otra línea, la contraseña.
 
    ```
-   SUPABASE_DB_URL=jdbc:postgresql://aws-0-REGION.pooler.supabase.com:5432/postgres?user=postgres.REFERENCIA&password=[YOUR-PASSWORD]
+   SUPABASE_DB_URL=jdbc:postgresql://aws-0-REGION.pooler.supabase.com:5432/postgres?user=postgres.REFERENCIA&password=[YOUR-DATABASE-PASSWORD]
    SUPABASE_DB_PASSWORD=tu-contraseña
    ```
 
