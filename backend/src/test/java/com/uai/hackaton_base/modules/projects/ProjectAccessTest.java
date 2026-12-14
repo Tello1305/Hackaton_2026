@@ -307,11 +307,12 @@ class ProjectAccessTest extends ApiTestSupport {
                 .isEqualTo("No tienes ningún proyecto llamado \"Tienda\". Tus proyectos: BOSS");
         assertThat(JsonPath.<String>read(call("resumenDelProyecto", "{\"proyecto\": \"boss\"}", asBossClient), "$.proyecto")).isEqualTo("BOSS");
 
-        // Sin saber quién pregunta, no se responde nada
-        assertThat(JsonPath.<String>read(call("misProyectos", "{}", new ToolContext(Map.of())), "$.aviso"))
-                .isEqualTo("No se sabe quién hace la consulta");
-        assertThat(JsonPath.<String>read(call("buscarRequerimientos", "{}", new ToolContext(Map.of())), "$.aviso"))
-                .isEqualTo("No se sabe quién hace la consulta");
+        // Si la cuenta de quien pregunta ya no existe, no se responde nada
+        ToolContext asNobody = new ToolContext(Map.of(RequirementTools.USER_ID, 999_999L));
+        assertThat(JsonPath.<String>read(call("misProyectos", "{}", asNobody), "$.aviso")).isEqualTo("La cuenta ya no está activa");
+        assertThat(JsonPath.<String>read(call("buscarRequerimientos", "{}", asNobody), "$.aviso")).isEqualTo("La cuenta ya no está activa");
+        assertThat(JsonPath.<String>read(call("verRequerimiento", "{\"codigo\": \"REQ-001\"}", asNobody), "$.aviso"))
+                .contains("No existe ningún requerimiento");
     }
 
     // ---------------------------------------------------------------- Borrado
