@@ -183,9 +183,269 @@
   }
 }
 
-/* Al imprimir o guardar como PDF no salen los avisos emergentes */
+/* Al imprimir o guardar como PDF: fondo blanco, sin avisos emergentes y sin páginas en blanco al final */
 @media print {
   [data-sonner-toaster] {
     display: none !important;
+  }
+  html,
+  body,
+  #root {
+    background: #ffffff !important;
+  }
+  .min-h-dvh {
+    min-height: 0 !important;
+  }
+}
+
+/*
+ * REPORTE COMO DOCUMENTO FORMAL
+ * En pantalla no se ve. Al imprimir o guardar como PDF es lo único que sale de la pantalla del reporte:
+ * hoja A4, membrete, secciones numeradas, tablas y espacio para firmas.
+ */
+.report-doc {
+  display: none;
+}
+
+@page reporte {
+  size: A4;
+  margin: 18mm 16mm 20mm;
+
+  @bottom-left {
+    content: 'BOSS · Reporte de avance';
+    font-family: var(--font-sans);
+    font-size: 8pt;
+    color: #596079;
+  }
+  @bottom-right {
+    content: 'Página ' counter(page) ' de ' counter(pages);
+    font-family: var(--font-sans);
+    font-size: 8pt;
+    color: #596079;
+  }
+}
+
+@media print {
+  /* Toda la página usa la hoja del reporte: así no queda una hoja en blanco después del documento */
+  html:has(.report-doc),
+  body:has(.report-doc) {
+    page: reporte;
+  }
+
+  .report-doc {
+    display: block;
+    color: #10142e;
+    font-family: var(--font-sans);
+    font-size: 9.5pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+
+    & .report-doc-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 4mm;
+      border-bottom: 1.2pt solid #0a1b9f;
+
+      & img {
+        height: 13mm;
+        width: auto;
+      }
+      & p {
+        text-align: right;
+        font-size: 8.5pt;
+        color: #596079;
+      }
+      & strong {
+        font-size: 10pt;
+        color: #10142e;
+      }
+    }
+
+    & h1 {
+      margin-top: 8mm;
+      font-family: var(--font-display);
+      font-size: 21pt;
+      font-weight: 600;
+      line-height: 1.15;
+      letter-spacing: -0.01em;
+    }
+    & .report-doc-lead {
+      margin-top: 1.5mm;
+      font-size: 10.5pt;
+      color: #596079;
+    }
+
+    & section {
+      margin-top: 7mm;
+    }
+    & h2 {
+      margin-bottom: 2.5mm;
+      padding-bottom: 1.2mm;
+      border-bottom: 0.5pt solid #d8ddea;
+      font-family: var(--font-display);
+      font-size: 12pt;
+      font-weight: 600;
+      color: #0a1b9f;
+      break-after: avoid;
+    }
+    & h3 {
+      margin: 5mm 0 1.5mm;
+      font-size: 10pt;
+      font-weight: 600;
+      break-after: avoid;
+    }
+
+    & table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    & th,
+    & td {
+      padding: 1.6mm 2mm;
+      border: 0.5pt solid #d8ddea;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    /* Datos del documento */
+    & .report-doc-meta {
+      margin-top: 6mm;
+
+      & th {
+        width: 17%;
+        background: #eef1f8;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+    }
+
+    /* Cifras: una fila de celdas con el número grande */
+    & .report-doc-figures td {
+      width: 16.66%;
+      text-align: center;
+
+      & strong {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 16pt;
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+      }
+      & span {
+        font-size: 8pt;
+        color: #596079;
+      }
+    }
+
+    /* Tablas de detalle */
+    & .report-doc-table.fixed {
+      table-layout: fixed;
+    }
+    & .report-doc-table {
+      & thead {
+        display: table-header-group;
+      }
+      & th {
+        background: #0a1b9f;
+        border-color: #0a1b9f;
+        color: #ffffff;
+        font-size: 8.5pt;
+        font-weight: 600;
+      }
+      & tr {
+        break-inside: avoid;
+      }
+      & tbody tr:nth-child(even) td {
+        background: #f6f7fc;
+      }
+      & .num {
+        text-align: right;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      & .code,
+      & .date {
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+      & .pre {
+        white-space: pre-line;
+      }
+      & .note {
+        margin-top: 1mm;
+        font-size: 8pt;
+        color: #596079;
+      }
+    }
+
+    & .report-doc-evidence {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2mm;
+      margin-top: 2mm;
+
+      & figure {
+        width: 42mm;
+        break-inside: avoid;
+      }
+      & img {
+        width: 100%;
+        max-height: 30mm;
+        object-fit: cover;
+        border: 0.5pt solid #d8ddea;
+      }
+      & figcaption {
+        font-size: 7pt;
+        color: #596079;
+        overflow-wrap: anywhere;
+      }
+    }
+
+    /* El resumen usa el mismo componente que la pantalla, con tamaño de documento */
+    & section > div {
+      max-width: none;
+      font-size: 10pt;
+      line-height: 1.5;
+    }
+    & section > div ul {
+      font-size: 10pt;
+    }
+
+    & .report-doc-signs {
+      display: flex;
+      justify-content: space-between;
+      gap: 16mm;
+      margin-top: 22mm;
+      break-inside: avoid;
+
+      & div {
+        flex: 1;
+        text-align: center;
+      }
+      & .line {
+        display: block;
+        margin-bottom: 2mm;
+        border-top: 0.6pt solid #10142e;
+      }
+      & strong {
+        display: block;
+        font-weight: 600;
+      }
+      & span:last-child {
+        font-size: 8.5pt;
+        color: #596079;
+      }
+    }
+
+    & .report-doc-foot {
+      margin-top: 9mm;
+      padding-top: 2.5mm;
+      border-top: 0.5pt solid #d8ddea;
+      font-size: 7.5pt;
+      color: #596079;
+    }
   }
 }
