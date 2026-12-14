@@ -1,0 +1,30 @@
+import { api } from '@/lib/api'
+import type { Page } from '@/types/api'
+import type { FeedFilters, ProgressInput, ProgressUpdate, Requirement, RequirementDetail, RequirementFilters, RequirementInput, Risk, RiskInput } from './types'
+
+/** Llamadas al backend para requerimientos, avances y riesgos. */
+export const requirementsApi = {
+  list: (filters: RequirementFilters) => api.get<Page<Requirement>>('/requirements', filters),
+  get: (id: number) => api.get<RequirementDetail>(`/requirements/${id}`),
+  create: (input: RequirementInput) => api.post<RequirementDetail>('/requirements', input),
+  update: (id: number, input: RequirementInput) => api.put<RequirementDetail>(`/requirements/${id}`, input),
+  close: (id: number, note: string) => api.post<RequirementDetail>(`/requirements/${id}/close`, { note }),
+
+  /** Un avance se envía como formulario porque puede llevar imágenes y videos. */
+  addProgress: (id: number, input: ProgressInput) => {
+    const form = new FormData()
+    form.append('description', input.description)
+    form.append('percent', String(input.percent))
+    input.files.forEach((file) => form.append('files', file))
+    return api.upload<RequirementDetail>(`/requirements/${id}/progress`, form)
+  },
+
+  addRisk: (id: number, input: RiskInput) => api.post<RequirementDetail>(`/requirements/${id}/risks`, input),
+  mitigateRisk: (riskId: number, mitigation: string) => api.put<Risk>(`/risks/${riskId}/mitigate`, { mitigation }),
+
+  /** Avances de todos los requerimientos entre dos fechas. */
+  feed: (filters: FeedFilters) => api.get<Page<ProgressUpdate>>('/progress', filters),
+
+  /** Excel con los mismos filtros que la lista. */
+  exportExcel: (filters: Omit<RequirementFilters, 'page' | 'size' | 'sort'>) => api.download('/requirements/export', filters),
+}

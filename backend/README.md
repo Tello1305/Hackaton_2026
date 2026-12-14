@@ -1,6 +1,6 @@
 # Backend: Spring Boot + PostgreSQL + JWT + Spring AI
 
-Spring Boot 4.1 · Java 25 · JPA · PostgreSQL (local o Supabase) · Spring Security + JWT · Spring AI 2.1 · Lombok
+Spring Boot 4.1 · Java 21 · JPA · PostgreSQL (local o Supabase) · Spring Security + JWT · Spring AI 2.1 · Lombok
 
 La guía completa del proyecto (estructura, base de datos, roles, IA y recetas) está en el [README de la raíz](../README.md).
 
@@ -48,6 +48,17 @@ Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como 
 | PUT    | `/api/users/{id}` | Editar `{name, email, role, active, phone}`; `phone` vacío quita el número (ADMIN) |
 | PUT    | `/api/users/{id}/password` | Restablecer contraseña `{password}` (ADMIN) |
 | DELETE | `/api/users/{id}` | Eliminar usuario (ADMIN) |
+| GET    | `/api/requirements?search=&status=&priority=&from=&to=&page=0&size=10` | Lista paginada de requerimientos. `from` y `to` son fechas (`2026-12-14`); `search` busca en título, descripción y código (`REQ-012`) |
+| GET    | `/api/requirements/{id}` | Un requerimiento con sus avances, evidencias, riesgos y cierre |
+| POST   | `/api/requirements` | Registrar `{title, description, priority}`; `priority` es `HIGH`, `MEDIUM` o `LOW` |
+| PUT    | `/api/requirements/{id}` | Editar (el equipo o quien lo registró; no si está cerrado) |
+| POST   | `/api/requirements/{id}/progress` | Registrar un avance. Formulario multipart: `description`, `percent` (0 a 100) y `files` (imágenes o videos) (ADMIN y SUPERVISOR) |
+| POST   | `/api/requirements/{id}/risks` | Registrar un riesgo `{description, level, mitigation?}` (ADMIN y SUPERVISOR) |
+| PUT    | `/api/risks/{id}/mitigate` | Marcar un riesgo como mitigado `{mitigation?}` (ADMIN y SUPERVISOR) |
+| POST   | `/api/requirements/{id}/close` | Cerrar `{note?}` (ADMIN y SUPERVISOR) |
+| GET    | `/api/progress?from=&to=&page=0&size=20` | Avances de todos los requerimientos entre dos fechas |
+| GET    | `/api/requirements/export?search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
+| GET    | `/api/files/{id}` | Imagen o video de una evidencia (pública: la protege su identificador aleatorio) |
 | GET    | `/api/items?name=&status=` | Lista con filtros opcionales |
 | GET    | `/api/items/page?page=0&size=10&sort=name,asc` | Lista paginada |
 | GET    | `/api/items/{id}` | Obtener uno |
@@ -70,6 +81,8 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
 | `CORS_ORIGINS` | Direcciones desde las que puede llamar el frontend. Al desplegar, la dirección real del frontend | `http://localhost:*,http://127.0.0.1:*` (cualquier puerto de este equipo) |
+| `APP_TIMEZONE` | Zona horaria del negocio: dónde empieza y termina un día en los filtros por fecha y en el Excel | `America/Lima` |
+| `EVIDENCE_MAX_FILE_MB` | Tamaño máximo de cada imagen o video de evidencia, en MB | `25` |
 | `SECURITY_ENABLED` | `false` abre la API sin token (solo pruebas) | `true` |
 | `JWT_SECRET` | Clave para firmar los tokens (mínimo 32 caracteres) | valor de ejemplo |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | Administrador inicial | `admin@hackaton.com`, `admin123` |

@@ -1,11 +1,14 @@
-# Base para la hackathon: Spring Boot + React
+# Trazabilidad de requerimientos: Spring Boot + React
 
-Sistema base listo para construir encima: inicio de sesión con roles, administración de usuarios,
-panel con gráficos, un CRUD de ejemplo y un asistente de IA que consulta y modifica los datos.
+Solución al reto "Trazabilidad de requerimientos en tiempo real para BOSS" (Waytech Perú, Hackathon UAI 2026).
+El cliente registra sus requerimientos; el equipo registra cada avance con imágenes y videos, los riesgos y el cierre;
+todos ven el porcentaje de avance al momento, filtran por fecha y exportan a Excel.
+
+Está construido sobre una base con inicio de sesión con roles, administración de usuarios y un asistente de IA.
 
 | Parte | Tecnología | Carpeta |
 |---|---|---|
-| Backend | Java 25, Spring Boot 4.1, Spring Security + JWT, JPA, Spring AI 2.1 | `backend/` |
+| Backend | Java 21, Spring Boot 4.1, Spring Security + JWT, JPA, Spring AI 2.1 | `backend/` |
 | Frontend | React 19, TypeScript, Tailwind CSS 4, Vite | `frontend/` |
 | Base de datos | PostgreSQL en local, Supabase al desplegar (o H2 en memoria, sin instalar nada) | — |
 
@@ -29,7 +32,7 @@ cd backend
 ```
 
 Al arrancar crea solo el esquema `app` y sus tablas. En Windows el comando es `mvnw.cmd` en lugar de `./mvnw`.
-Si tu JDK es el 21, cambia `<java.version>` a `21` en `backend/pom.xml`.
+Necesita JDK 21 o posterior.
 
 **3. Frontend** (puerto 5173)
 
@@ -87,13 +90,44 @@ Detalles que evitan problemas:
 - Las tablas las crea el backend a partir de las entidades. Para la hackathon es suficiente; en un sistema
   real se sustituye por migraciones.
 
+## Qué hace (lo que pide el reto)
+
+| Pedido del reto | Dónde está |
+|---|---|
+| Registrar requerimientos y avances con texto, imágenes y videos | Pantalla **Requerimientos** > "Nuevo requerimiento"; dentro de cada uno, el formulario "Registrar avance" |
+| Ver el porcentaje de avance de cada requerimiento | En la lista (barra y número) y en grande dentro de cada requerimiento |
+| Registrar riesgos y cierre | Dentro de cada requerimiento: tarjeta "Riesgos" y botón "Cerrar requerimiento" |
+| Consultar y filtrar por fecha | Filtro "Desde / hasta" en **Requerimientos**, y pantalla **Seguimiento** (avances por fecha) |
+| Exportar a Excel | Botón "Exportar a Excel": usa los mismos filtros que tengas aplicados en pantalla |
+
+Reglas que el sistema hace cumplir:
+
+- Cada avance pertenece a un requerimiento, y su porcentaje (de 0 a 100) pasa a ser el avance actual.
+- Los avances y los riesgos no se borran: un riesgo resuelto queda como "mitigado".
+- Un requerimiento cerrado ya no admite avances, riesgos ni cambios; conserva su cierre, su historial y sus riesgos.
+- Las pantallas se vuelven a consultar solas cada 15 segundos: el cliente ve un avance nuevo sin recargar.
+
+El Excel trae cuatro hojas: **Requerimientos**, **Avances** (con el enlace a cada evidencia), **Riesgos** y
+**Actividad por día** (cuántos avances hubo cada día, más oscuro cuantos más cambios).
+
+Detalles que conviene saber:
+
+- **Evidencias:** imágenes PNG, JPG, WEBP o GIF y videos MP4, WEBM o MOV; hasta 6 por avance y 25 MB cada una
+  (`EVIDENCE_MAX_FILE_MB` en `backend/.env`). Se guardan en la base de datos, así todo el equipo ve las mismas.
+  Cada archivo se abre con un enlace de identificador aleatorio que no pide sesión (por eso funciona desde el Excel).
+- **Fechas:** un día empieza y termina en hora de Lima (`APP_TIMEZONE`). Con fechas, la lista muestra los
+  requerimientos registrados o con algún avance en esos días.
+- **Si agregas una prioridad, un estado o un nivel de riesgo nuevo** y las tablas ya existen, PostgreSQL recuerda
+  la lista antigua. Borra la restricción correspondiente: `requirements_priority_check`, `requirements_status_check`,
+  `risks_level_check` o `risks_status_check` (por ejemplo `alter table app.risks drop constraint risks_level_check;`).
+
 ## Roles
 
-| Rol | Puede |
-|---|---|
-| `ADMIN` | Todo, incluida la pantalla de Usuarios (crear, cambiar rol, desactivar, restablecer contraseña, eliminar) |
-| `SUPERVISOR` | Usar el sistema y eliminar items; no administra usuarios |
-| `USER` | Usar el sistema; no elimina items. Es el rol de quien se registra por su cuenta |
+| Rol | En pantalla | Puede |
+|---|---|---|
+| `ADMIN` | Gerencia | Todo: ver, registrar avances, riesgos y cierres, y administrar usuarios |
+| `SUPERVISOR` | Equipo técnico | Ver todo y registrar avances, riesgos y cierres; no administra usuarios |
+| `USER` | Cliente | Registrar requerimientos, editar los suyos y consultar avances, riesgos y cierre. Es el rol de quien se registra por su cuenta |
 
 - En el **backend** un permiso se pone con `@PreAuthorize("hasRole('ADMIN')")` sobre el controller o el método.
 - En el **frontend** una ruta se protege con `<ProtectedRoute roles={['ADMIN']} />` y un botón se oculta con `<Can roles={[...]}>`.
@@ -160,10 +194,12 @@ shared/                 lo común a todo el sistema
   domain/               base de todas las entidades (id y fechas)
   exception/            traduce cualquier error a una respuesta clara
   security/             JWT y reglas de acceso
+  time/                 rangos de fechas en la zona horaria del negocio
   validation/           validaciones reutilizables (números de teléfono)
 modules/                un módulo por tema
   auth/                 registro, inicio de sesión, mi perfil
   users/                administración de usuarios y roles
+  requirements/         requerimientos, avances con evidencias, riesgos, cierre y Excel
   items/                CRUD DE EJEMPLO (plantilla para copiar)
   ai/                   asistente, herramientas y lectura de archivos
   health/               comprobación de que el backend está vivo
@@ -186,8 +222,9 @@ config/                 nombre del sistema (app.ts) y menú lateral (navigation.
 features/               un módulo por tema, igual que en el backend
   auth/                 sesión, login, registro, perfil, protección por rol
   users/                pantalla de usuarios
-  items/                CRUD DE EJEMPLO (plantilla para copiar)
-  dashboard/            panel con indicadores y gráficos (datos de ejemplo)
+  requirements/         requerimientos, detalle con avances y evidencias, seguimiento por fecha
+  items/                CRUD DE EJEMPLO (plantilla para copiar), en /items
+  dashboard/            panel con indicadores y gráficos (datos de ejemplo), en /panel
   assistant/            chat con la IA
   showcase/             catálogo de componentes
 components/
@@ -201,7 +238,8 @@ styles/index.css        colores, tipografías y radios de todo el sistema
 
 Dentro de cada módulo de `features/`: `types.ts` (datos), `api.ts` (llamadas al backend), `hooks.ts` (consultas con caché), `components/` y `pages/`.
 
-La pantalla **Componentes** del menú muestra todas las piezas funcionando, con la ruta del archivo de cada una.
+La pantalla `/componentes` muestra todas las piezas funcionando, con la ruta del archivo de cada una.
+Esa pantalla, `/items` y `/panel` son de ejemplo: siguen existiendo, pero ya no están en el menú.
 
 ## Recetas para el día de la hackathon
 
@@ -243,7 +281,7 @@ al backend (mira `features/items/hooks.ts` como ejemplo) y quita la etiqueta "Da
 ## Comprobar que todo funciona
 
 ```bash
-cd backend && ./mvnw test        # pruebas de sesión, permisos por rol y asistente
+cd backend && ./mvnw test        # pruebas de sesión, permisos, requerimientos, fechas, Excel y asistente
 cd frontend && npm run build     # comprueba tipos y genera la versión final
 ```
 
@@ -253,4 +291,4 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
 - Define `ANTHROPIC_API_KEY` y prueba el asistente con internet del lugar; ten Ollama listo como plan B.
 - Si el frontend se publica en internet, pon su dirección en `CORS_ORIGINS` (por ejemplo `https://mi-app.vercel.app`).
   En tu PC no hace falta: el backend acepta el frontend en cualquier puerto local.
-- Quita "Componentes" del menú (`config/navigation.ts`) si no quieres mostrarlo.
+- Crea las cuentas de la demo desde la pantalla Usuarios: una de Equipo técnico y una de Cliente, para mostrar qué ve cada rol.

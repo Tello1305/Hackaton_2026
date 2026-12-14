@@ -62,5 +62,10 @@ export const api = {
   put: <T>(url: string, data?: unknown) => request<T>({ method: 'PUT', url, data }),
   delete: <T = void>(url: string) => request<T>({ method: 'DELETE', url }),
   /** Para subir archivos (FormData). */
-  upload: <T>(url: string, form: FormData) => request<T>({ method: 'POST', url, data: form, timeout: 120_000 }),
+  upload: <T>(url: string, form: FormData) => request<T>({ method: 'POST', url, data: form, timeout: 300_000 }),
+  /** Para descargar un archivo generado por el backend (por ejemplo un Excel). Devuelve su contenido. */
+  download: async (url: string, params?: object) => {
+    const response = await http.request<Blob>({ method: 'GET', url, params, responseType: 'blob', timeout: 120_000 })
+    return response.data
+  },
 }
