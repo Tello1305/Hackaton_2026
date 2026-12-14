@@ -101,6 +101,8 @@ Se pueden definir en el sistema o en un archivo `.env` dentro de esta carpeta (c
 | `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL local | `jdbc:postgresql://localhost:5432/postgres`, `postgres`, `postgres` |
 | `DB_SCHEMA` | Esquema donde se crean las tablas | `app` |
 | `SUPABASE_DB_URL`, `SUPABASE_DB_PASSWORD` | Conexión a Supabase (perfil `supabase`): la cadena JDBC del panel y la contraseña | sin valor |
+| `DB_POOL_SIZE` | Conexiones con Supabase, todas abiertas desde el arranque y mantenidas vivas | `5` |
+| `DB_DDL_AUTO` | Con Supabase: `none` arranca más rápido cuando las tablas ya existen (no las compara con las entidades) | `update` |
 | `CORS_ORIGINS` | Direcciones desde las que puede llamar el frontend. Al desplegar, la dirección real del frontend | `http://localhost:*,http://127.0.0.1:*` (cualquier puerto de este equipo) |
 | `DEFAULT_PROJECT`, `DEFAULT_PROJECT_CLIENT` | Proyecto por defecto: se crea al arrancar si no hay ninguno | `BOSS`, `IBR` |
 | `PROJECTS_AUTO_JOIN` | `true` = cada cuenta nueva entra sola en el proyecto por defecto. Con varios proyectos, `false` | `true` |

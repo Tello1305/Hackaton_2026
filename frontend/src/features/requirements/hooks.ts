@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { requirementsApi } from './api'
-import type { FeedFilters, ProgressInput, RequirementFilters, RequirementInput, RiskInput } from './types'
+import type { FeedFilters, ProgressInput, RequirementDetail, RequirementFilters, RequirementInput, RiskInput } from './types'
 
 const KEY = ['requirements']
 
@@ -45,14 +45,29 @@ export function useProgressFeed(filters: FeedFilters) {
   })
 }
 
-/** Acciones sobre requerimientos. Al terminar cualquiera, las listas y el detalle se refrescan. */
+/**
+ * Acciones sobre requerimientos.
+ * Cada acción termina cuando los datos en pantalla ya están al día: así el aviso de éxito aparece a la vez que el cambio,
+ * y no antes. El detalle se actualiza al instante con la respuesta del backend (sin volver a pedirlo); las listas,
+ * cifras y el tablero visibles se vuelven a consultar y la acción espera a que lleguen.
+ */
 export function useRequirementMutations() {
   const queryClient = useQueryClient()
-  // Las cifras de cada proyecto también cambian con cada avance, riesgo o cierre
-  const refresh = () => {
-    queryClient.invalidateQueries({ queryKey: KEY })
-    queryClient.invalidateQueries({ queryKey: ['projects', 'overviews'] })
+
+  const refresh = (detail?: RequirementDetail) => {
+    if (detail) queryClient.setQueryData([...KEY, 'detail', detail.id], detail)
+    return Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: KEY,
+        // El detalle que acaba de llegar no se vuelve a pedir
+        predicate: (query) => !(detail && query.queryKey[1] === 'detail' && query.queryKey[2] === detail.id),
+      }),
+      // Las cifras de cada proyecto y el tablero también cambian con cada avance, riesgo o cierre
+      queryClient.invalidateQueries({ queryKey: ['projects', 'overviews'] }),
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+    ])
   }
+
   return {
     create: useMutation({ mutationFn: (input: RequirementInput) => requirementsApi.create(input), onSuccess: refresh }),
     update: useMutation({ mutationFn: ({ id, input }: { id: number; input: RequirementInput }) => requirementsApi.update(id, input), onSuccess: refresh }),
@@ -62,16 +77,20 @@ export function useRequirementMutations() {
     // Al borrar se refrescan las listas, pero no el detalle: el requerimiento borrado ya no existe
     remove: useMutation({
       mutationFn: (id: number) => requirementsApi.remove(id),
-      onSuccess: () => {
-        queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] })
-        queryClient.invalidateQueries({ queryKey: [...KEY, 'feed'] })
-        queryClient.invalidateQueries({ queryKey: ['projects'] })
-      },
+      onSuccess: () =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: [...KEY, 'list'] }),
+          queryClient.invalidateQueries({ queryKey: [...KEY, 'overview'] }),
+          queryClient.invalidateQueries({ queryKey: [...KEY, 'feed'] }),
+          queryClient.invalidateQueries({ queryKey: ['projects'] }),
+          queryClient.invalidateQueries({ queryKey: ['dashboard'] }),
+        ]),
     }),
     addAttachments: useMutation({ mutationFn: ({ id, files }: { id: number; files: File[] }) => requirementsApi.addAttachments(id, files), onSuccess: refresh }),
     addProgress: useMutation({ mutationFn: ({ id, input }: { id: number; input: ProgressInput }) => requirementsApi.addProgress(id, input), onSuccess: refresh }),
     addRisk: useMutation({ mutationFn: ({ id, input }: { id: number; input: RiskInput }) => requirementsApi.addRisk(id, input), onSuccess: refresh }),
-    mitigateRisk: useMutation({ mutationFn: ({ riskId, mitigation }: { riskId: number; mitigation: string }) => requirementsApi.mitigateRisk(riskId, mitigation), onSuccess: refresh }),
+    // Mitigar devuelve solo el riesgo: se vuelve a pedir el detalle
+    mitigateRisk: useMutation({ mutationFn: ({ riskId, mitigation }: { riskId: number; mitigation: string }) => requirementsApi.mitigateRisk(riskId, mitigation), onSuccess: () => refresh() }),
     removeProgress: useMutation({ mutationFn: (updateId: number) => requirementsApi.removeProgress(updateId), onSuccess: refresh }),
     removeRisk: useMutation({ mutationFn: (riskId: number) => requirementsApi.removeRisk(riskId), onSuccess: refresh }),
   }

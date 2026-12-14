@@ -1,28 +1,20 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router'
 import { AppLayout } from '@/components/layout/app-layout'
+import { Spinner } from '@/components/ui/spinner'
 import { MULTI_PROJECT } from '@/config/app'
-import { AssistantPage } from '@/features/assistant/pages/assistant-page'
 import { GuestRoute, ProtectedRoute } from '@/features/auth/components/protected-route'
 import { LoginPage } from '@/features/auth/pages/login-page'
-import { ProfilePage } from '@/features/auth/pages/profile-page'
-import { RegisterPage } from '@/features/auth/pages/register-page'
-import { DashboardPage } from '@/features/dashboard/pages/dashboard-page'
 import { NotFoundPage } from '@/features/errors/pages/not-found-page'
-import { ItemsPage } from '@/features/items/pages/items-page'
-import { ProjectsPage } from '@/features/projects/pages/projects-page'
-import { ReportDetailPage } from '@/features/reports/pages/report-detail-page'
-import { ReportsPage } from '@/features/reports/pages/reports-page'
-import { RequirementDetailPage } from '@/features/requirements/pages/requirement-detail-page'
-import { RequirementsPage } from '@/features/requirements/pages/requirements-page'
-import { TrackingPage } from '@/features/requirements/pages/tracking-page'
-import { ComponentsPage } from '@/features/showcase/pages/components-page'
-import { UsersPage } from '@/features/users/pages/users-page'
 import { Providers } from './providers'
+import { pages } from './pages'
 
 /**
  * MAPA DE PANTALLAS
- * Para agregar una pantalla: crea la página en features/<módulo>/pages y añade su ruta aquí.
+ * Para agregar una pantalla: crea la página en features/<módulo>/pages, regístrala en app/pages.ts y añade su ruta aquí.
  * Si debe aparecer en el menú, agrégala también en config/navigation.ts.
+ *
+ * Cada pantalla se descarga la primera vez que se abre (lazy), no toda la aplicación de golpe:
+ * así el primer ingreso es mucho más rápido. Mientras llega, se queda la pantalla anterior.
  */
 export const router = createBrowserRouter([
   {
@@ -31,13 +23,15 @@ export const router = createBrowserRouter([
         <Outlet />
       </Providers>
     ),
+    // Solo se ve un instante en el primer ingreso, mientras llega el código de la primera pantalla
+    hydrateFallbackElement: <Spinner fullScreen label="Cargando" />,
     children: [
       // Sin sesión
       {
         element: <GuestRoute />,
         children: [
           { path: '/login', element: <LoginPage /> },
-          { path: '/registro', element: <RegisterPage /> },
+          { path: '/registro', lazy: pages.register },
         ],
       },
       // Con sesión (cualquier rol)
@@ -49,29 +43,30 @@ export const router = createBrowserRouter([
             children: [
               // Inicio: el tablero, distinto para cada rol
               { path: '/', element: <Navigate to="/inicio" replace /> },
-              { path: '/inicio', element: <DashboardPage /> },
-              { path: '/proyectos', element: MULTI_PROJECT ? <ProjectsPage /> : <Navigate to="/requerimientos" replace /> },
-              { path: '/requerimientos', element: <RequirementsPage /> },
-              { path: '/requerimientos/:id', element: <RequirementDetailPage /> },
-              { path: '/seguimiento', element: <TrackingPage /> },
-              // Solo el equipo (gerencia y equipo técnico) ve los reportes
+              { path: '/inicio', lazy: pages.dashboard },
+              MULTI_PROJECT ? { path: '/proyectos', lazy: pages.projects } : { path: '/proyectos', element: <Navigate to="/requerimientos" replace /> },
+              { path: '/requerimientos', lazy: pages.requirements },
+              { path: '/requerimientos/:id', lazy: pages.requirementDetail },
+              { path: '/seguimiento', lazy: pages.tracking },
+              // Solo el equipo (gerencia y equipo técnico) ve los reportes y las integraciones
               {
                 element: <ProtectedRoute roles={['ADMIN', 'SUPERVISOR']} />,
                 children: [
-                  { path: '/reportes', element: <ReportsPage /> },
-                  { path: '/reportes/:id', element: <ReportDetailPage /> },
+                  { path: '/reportes', lazy: pages.reports },
+                  { path: '/reportes/:id', lazy: pages.reportDetail },
+                  { path: '/integraciones', lazy: pages.integrations },
                 ],
               },
               // Pantallas de ejemplo (no están en el menú)
               { path: '/panel', element: <Navigate to="/inicio" replace /> },
-              { path: '/items', element: <ItemsPage /> },
-              { path: '/asistente', element: <AssistantPage /> },
-              { path: '/perfil', element: <ProfilePage /> },
-              { path: '/componentes', element: <ComponentsPage /> },
+              { path: '/items', lazy: pages.items },
+              { path: '/asistente', lazy: pages.assistant },
+              { path: '/perfil', lazy: pages.profile },
+              { path: '/componentes', lazy: pages.components },
               // Solo administradores
               {
                 element: <ProtectedRoute roles={['ADMIN']} />,
-                children: [{ path: '/usuarios', element: <UsersPage /> }],
+                children: [{ path: '/usuarios', lazy: pages.users }],
               },
               { path: '*', element: <NotFoundPage /> },
             ],
