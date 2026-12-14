@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useRef, useState } from 'react'
 import { errorMessage } from '@/lib/api-error'
 import { assistantApi } from './api'
@@ -16,7 +15,6 @@ export interface ChatMessage {
  *   const { messages, sending, send, stop, reset } = useChat()
  */
 export function useChat() {
-  const queryClient = useQueryClient()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [sending, setSending] = useState(false)
   const conversationId = useRef<string | null>(null)
@@ -52,11 +50,9 @@ export function useChat() {
       } finally {
         setSending(false)
         abort.current = null
-        // El asistente pudo crear o cambiar datos: se refrescan las listas del sistema
-        queryClient.invalidateQueries({ queryKey: ['items'] })
       }
     },
-    [sending, queryClient],
+    [sending],
   )
 
   /** Detiene la respuesta en curso. */

@@ -9,8 +9,8 @@ import { assistantApi } from '../api'
 import { ChatMessage } from '../components/chat-message'
 import { useChat } from '../use-chat'
 
-/** Preguntas de ejemplo. Cámbialas por las de tu sistema cuando el asistente tenga herramientas reales. */
-const SUGGESTIONS = ['¿Cuántos items hay en cada estado?', 'Crea un item llamado "Bomba hidráulica"', 'Muéstrame los items inactivos']
+/** Preguntas de ejemplo. Cada una usa una de las consultas del asistente (backend: modules/ai/application/tools). */
+const SUGGESTIONS = ['¿Cómo va el proyecto?', '¿Qué se avanzó esta semana?', '¿Qué riesgos siguen abiertos?', '¿Cómo va REQ-001?']
 
 export function AssistantPage() {
   const { messages, sending, send, stop, reset } = useChat()
@@ -41,7 +41,7 @@ export function AssistantPage() {
     <>
       <PageHeader
         title="Asistente"
-        description="Consulta y gestiona los datos del sistema escribiendo en lenguaje natural."
+        description="Pregunta cómo va cualquier requerimiento, qué se avanzó o qué riesgos hay, con tus propias palabras."
         actions={
           messages.length > 0 && (
             <Button variant="secondary" onClick={reset}>
@@ -65,8 +65,8 @@ export function AssistantPage() {
               <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-strong">
                 <Sparkles className="size-5" aria-hidden />
               </span>
-              <p className="mt-4 font-display text-xl font-semibold">¿Qué necesitas saber o hacer?</p>
-              <p className="mt-1 max-w-md text-sm text-muted">El asistente consulta los datos reales del sistema y puede crear o modificar registros por ti.</p>
+              <p className="mt-4 font-display text-xl font-semibold">¿Qué quieres saber?</p>
+              <p className="mt-1 max-w-md text-sm text-muted">El asistente responde con los datos reales del sistema: requerimientos, avances, riesgos y reportes. Solo consulta; no registra ni cambia nada.</p>
               <ul className="mt-6 flex flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <li key={suggestion}>
@@ -96,7 +96,7 @@ export function AssistantPage() {
               rows={1}
               maxLength={4000}
               aria-label="Mensaje para el asistente"
-              placeholder="Escribe tu pregunta o lo que quieres hacer"
+              placeholder="Escribe tu pregunta"
               className="max-h-40 min-h-10 flex-1 resize-none bg-transparent py-2 text-sm [field-sizing:content] placeholder:text-muted/70 focus:outline-none"
             />
             {sending ? (

@@ -2,7 +2,7 @@ package com.uai.hackaton_base.modules.ai.application;
 
 import com.uai.hackaton_base.modules.ai.application.dto.ChatReply;
 import com.uai.hackaton_base.modules.ai.application.dto.ChatRequest;
-import com.uai.hackaton_base.modules.ai.application.tools.ItemTools;
+import com.uai.hackaton_base.modules.ai.application.tools.RequirementTools;
 import com.uai.hackaton_base.modules.users.domain.User;
 import com.uai.hackaton_base.shared.exception.ServiceUnavailableException;
 import org.springframework.ai.chat.client.ChatClient;
@@ -38,7 +38,7 @@ public class AssistantService {
             ChatClient.Builder chatClientBuilder,
             ChatMemory chatMemory,
             AiSettings aiSettings,
-            ItemTools itemTools,
+            RequirementTools requirementTools,
             @Value("classpath:prompts/asistente.txt") Resource systemPrompt
     ) {
         this.chatMemory = chatMemory;
@@ -46,7 +46,7 @@ public class AssistantService {
         this.chatClient = chatClientBuilder
                 .defaultSystem(systemPrompt)
                 .defaultAdvisors(MessageChatMemoryAdvisor.builder(chatMemory).build())
-                .defaultTools(itemTools)
+                .defaultTools(requirementTools)
                 .build();
     }
 

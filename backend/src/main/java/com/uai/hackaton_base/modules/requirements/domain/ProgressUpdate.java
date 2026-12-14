@@ -6,6 +6,7 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -30,7 +31,12 @@ import java.util.List;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "progress_updates")
+// Los índices aceleran las búsquedas por estas columnas (por requerimiento, por fecha, por persona)
+@Table(name = "progress_updates", indexes = {
+        @Index(name = "idx_progress_updates_requirement", columnList = "requirement_id, created_at"),
+        @Index(name = "idx_progress_updates_created_at", columnList = "created_at"),
+        @Index(name = "idx_progress_updates_author", columnList = "author_id")
+})
 public class ProgressUpdate extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
