@@ -298,16 +298,24 @@ un cliente, los requerimientos que registró; el equipo técnico y la gerencia, 
 **El flujo completo de n8n (nodo por nodo) y el prompt del agente están en
 [`docs/bot-whatsapp-n8n.md`](docs/bot-whatsapp-n8n.md).**
 
-El bot solo puede hacer cuatro preguntas a la base, y en todas dice quién pregunta:
+El bot solo puede llamar a estas funciones de la base, y en todas dice quién pregunta:
 
 | Función | Para qué |
 |---|---|
 | `bot.identificar(numero)` | Saber de quién es un número de WhatsApp: devuelve `id`, `nombre` y `rol` si está registrado y la cuenta activa; si no, nada |
-| `bot.contexto(usuario)` | Todo lo que esa persona puede ver, en un texto listo para la IA: sus requerimientos con avances, evidencias, riesgos y conformidad |
+| `bot.lista(usuario)` | Sus requerimientos, una línea cada uno |
+| `bot.estado(usuario, codigo)` | Estado, prioridad, avance y conformidad de un requerimiento |
+| `bot.avances(usuario, codigo)` | Los últimos avances de un requerimiento |
+| `bot.riesgos(usuario, codigo)` | Sus riesgos abiertos |
+| `bot.fotos(usuario, codigo)` | Las fotos y videos que se pueden enviar, con su `evidencia_id` |
+| `bot.contexto(usuario)` | El resumen completo, en un texto listo para la IA |
 | `bot.archivo(usuario, evidencia)` | Una foto o un video en base64, solo si es de un requerimiento suyo (hasta 16 MB) |
-| `bot.hoja(usuario, codigo)` | Las filas para la hoja de cálculo, ya ordenadas; `codigo` es `'TODOS'` o un código como `'REQ-003'` |
+| `bot.hoja(usuario, codigo)` | Las filas para la hoja de cálculo, ya ordenadas |
 
-La IA no consulta la base: recibe el texto de `bot.contexto` y solo conoce eso. Así no puede contar nada de
+`codigo` es el de un requerimiento (`REQ-003`, `req 3` o `3`) o `TODOS`.
+
+Cada consulta suelta es una herramienta del agente, para que responda justo lo que le preguntan. Son consultas
+fijas: la IA solo elige cuál usar y escribe el código; quién pregunta lo pone el flujo. Así no puede contar nada de
 requerimientos ajenos aunque se lo pidan.
 
 **Crearlo:** ejecuta una vez [`backend/database/bot.sql`](backend/database/bot.sql) (por ejemplo en el SQL Editor de
@@ -333,13 +341,14 @@ Para probarlo a mano en el SQL Editor (7 es el `id` que devuelve la primera cons
 
 ```sql
 select id, nombre, rol from bot.identificar('51987654321');
-select bot.contexto(7);
+select * from bot.lista(7);
+select * from bot.estado(7, 'REQ-003');
 select * from bot.hoja(7, 'TODOS');
 ```
 
 A tener en cuenta:
 
-- `n8n_lector` no lee tablas ni escribe: solo puede llamar a esas cuatro funciones. Cada consulta se corta a los 15 segundos.
+- `n8n_lector` no lee tablas ni escribe: solo puede llamar a esas funciones. Cada consulta se corta a los 15 segundos.
 - La regla de quién ve qué está en la función `bot.visibles` y es la misma del backend. Si cambias una, cambia la otra.
 - Si cambias el tipo o el tamaño de una columna en una entidad Java, vuelve a ejecutar `bot.sql`.
 - Para cortar el acceso: `alter role n8n_lector with nologin;`.
