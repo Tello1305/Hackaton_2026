@@ -57,7 +57,18 @@ export function Sidebar({ collapsed, onNavigate }: SidebarProps) {
                   {({ isActive }) => (
                     <>
                       <item.icon className={cn('size-[18px] shrink-0', isActive && 'text-brand-strong')} aria-hidden />
-                      {collapsed ? <span className="sr-only">{item.label}</span> : item.label}
+                      {collapsed ? (
+                        <span className="sr-only">{item.badge ? `${item.label} (${item.badge})` : item.label}</span>
+                      ) : (
+                        <>
+                          <span className="flex-1">{item.label}</span>
+                          {item.badge && (
+                            <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide uppercase', isActive ? 'bg-brand-soft text-brand-strong' : 'bg-white/15 text-white')}>
+                              {item.badge}
+                            </span>
+                          )}
+                        </>
+                      )}
                     </>
                   )}
                 </NavLink>

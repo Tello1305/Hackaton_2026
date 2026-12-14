@@ -2,6 +2,7 @@ import { ChevronLeft, Menu } from 'lucide-react'
 import { Dialog } from 'radix-ui'
 import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router'
+import { prefetchMainPages } from '@/app/pages'
 import { cn } from '@/lib/utils'
 import { Logo } from './logo'
 import { Sidebar } from './sidebar'
@@ -18,6 +19,10 @@ export function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const location = useLocation()
 
+  // Con la sesión ya abierta, descarga en segundo plano las pantallas más usadas
+  useEffect(() => {
+    prefetchMainPages()
+  }, [])
   useEffect(() => {
     localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0')
   }, [collapsed])

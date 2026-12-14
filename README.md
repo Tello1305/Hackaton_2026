@@ -531,6 +531,19 @@ cd backend && ./mvnw test        # pruebas de sesión, permisos, requerimientos,
 cd frontend && npm run build     # comprueba tipos y genera la versión final
 ```
 
+## Próximamente: integraciones
+
+La pantalla **Integraciones** (menú lateral, solo gerencia y equipo técnico, con la etiqueta "Pronto") muestra el diseño
+de lo que viene, sin conectar nada todavía:
+
+- **GitHub**: vincular un repositorio para que un pull request fusionado que mencione un código (`REQ-012`) se registre
+  como avance, y cada release como despliegue. La configuración ya está diseñada, bloqueada.
+- **Otros orígenes de despliegue**: GitLab, Bitbucket / Azure DevOps y un webhook genérico para cualquier CI/CD.
+- **Notificaciones**: correo, avisos por WhatsApp (el bot de n8n escribiendo primero) y avisos dentro del sistema.
+
+El catálogo está en `frontend/src/features/integrations/catalog.ts`: para habilitar una, cambia su `status` a
+`available` y añade su configuración real en el backend.
+
 ## Antes de la demo
 
 - Cambia la clave de los tokens y la contraseña del administrador inicial (`JWT_SECRET` y `ADMIN_PASSWORD` en `backend/.env` o en las variables del servidor).

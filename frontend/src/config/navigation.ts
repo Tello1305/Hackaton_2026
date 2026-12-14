@@ -1,4 +1,4 @@
-import { Activity, ClipboardList, FileText, FolderKanban, LayoutDashboard, Sparkles, Users, type LucideIcon } from 'lucide-react'
+import { Activity, ClipboardList, FileText, FolderKanban, LayoutDashboard, Plug, Sparkles, Users, type LucideIcon } from 'lucide-react'
 import type { Role } from '@/features/auth/types'
 import { MULTI_PROJECT } from './app'
 
@@ -9,6 +9,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Roles que ven esta opción. Si se omite, la ven todos. */
   roles?: Role[]
+  /** Etiqueta pequeña junto al nombre, por ejemplo "Pronto" para lo que aún no está disponible. */
+  badge?: string
 }
 
 /**
@@ -25,6 +27,8 @@ export const NAVIGATION: NavItem[] = [
   { label: 'Seguimiento', to: '/seguimiento', icon: Activity, roles: ['ADMIN', 'SUPERVISOR'] },
   // Un reporte resume todos los requerimientos del proyecto: es solo para el equipo. El cliente ve solo los suyos.
   { label: 'Reportes', to: '/reportes', icon: FileText, roles: ['ADMIN', 'SUPERVISOR'] },
+  // Conexiones con otras herramientas (GitHub, notificaciones...). Hoy es una vista previa: se activan más adelante
+  { label: 'Integraciones', to: '/integraciones', icon: Plug, roles: ['ADMIN', 'SUPERVISOR'], badge: 'Pronto' },
   { label: 'Asistente', to: '/asistente', icon: Sparkles },
   { label: 'Usuarios', to: '/usuarios', icon: Users, roles: ['ADMIN'] },
 ]
