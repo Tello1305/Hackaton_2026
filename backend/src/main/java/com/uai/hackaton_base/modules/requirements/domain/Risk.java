@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
@@ -28,7 +29,11 @@ import java.time.Instant;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "risks")
+// Los índices aceleran las búsquedas por estas columnas (por requerimiento, por fecha, por persona)
+@Table(name = "risks", indexes = {
+        @Index(name = "idx_risks_requirement", columnList = "requirement_id"),
+        @Index(name = "idx_risks_created_by", columnList = "created_by_id")
+})
 public class Risk extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

@@ -58,6 +58,32 @@ El backend puede usar tres bases de datos. Se elige al arrancar, sin tocar códi
 Las tablas se guardan en un esquema llamado `app` (no en `public`), igual en local que en Supabase.
 En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
 
+### Las tablas
+
+| Tabla | Qué guarda |
+|---|---|
+| `users` | Las personas que entran al sistema, con su rol y su número de WhatsApp |
+| `requirements` | Los requerimientos del cliente: prioridad, estado, porcentaje de avance y cierre |
+| `progress_updates` | Los avances de cada requerimiento. Juntos son su historial |
+| `evidences` | Las imágenes y videos de cada avance (nombre, tipo y tamaño) |
+| `evidence_contents` | El archivo de cada evidencia. Va aparte para no cargarlo al listar |
+| `risks` | Los riesgos de cada requerimiento |
+| `deploy_reports` | Los reportes de avance generados, con su periodo y su resumen |
+| `items` | Tabla de ejemplo de la plantilla; no forma parte del reto |
+
+```
+users ──< requirements ──< progress_updates ──< evidences ──── evidence_contents
+              │
+              └──< risks                       users ──< deploy_reports
+```
+
+El backend crea y actualiza estas tablas solo, al arrancar. Además, la base completa está escrita en
+[`backend/database/schema.sql`](backend/database/schema.sql): tablas, relaciones, restricciones, índices y una
+descripción de cada tabla. Sirve para revisarla de un vistazo o para crearla a mano, por ejemplo pegándola en el
+SQL Editor de Supabase. Se puede ejecutar las veces que haga falta: no borra datos.
+
+Si cambias una entidad Java, actualiza también ese archivo.
+
 ### Pasar a Supabase
 
 Supabase aloja **la base de datos**. El backend Java y el frontend se publican en otro servicio
@@ -87,8 +113,8 @@ Detalles que evitan problemas:
 - El plan gratuito admite pocas conexiones: el backend usa 5 como máximo. Si todo el equipo se conecta
   a Supabase a la vez desde sus PC, pueden agotarse; para el día a día usen PostgreSQL local.
 - Los datos de PostgreSQL local **no se copian** a Supabase: allí la base empieza vacía.
-- Las tablas las crea el backend a partir de las entidades. Para la hackathon es suficiente; en un sistema
-  real se sustituye por migraciones.
+- Las tablas las crea el backend a partir de las entidades, y coinciden con `backend/database/schema.sql`.
+  Para la hackathon es suficiente; en un sistema real se sustituye por migraciones.
 
 ## Qué hace (lo que pide el reto)
 
