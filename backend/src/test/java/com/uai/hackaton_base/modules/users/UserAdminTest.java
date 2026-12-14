@@ -5,6 +5,7 @@ import com.uai.hackaton_base.support.ApiTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MvcResult;
 
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -61,6 +62,15 @@ class UserAdminTest extends ApiTestSupport {
         mockMvc.perform(withToken(get("/api/users").param("role", "ADMIN"), admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.content[0].email").value(ADMIN_EMAIL));
+
+        // Sin ningún filtro devuelve a todos.
+        mockMvc.perform(withToken(get("/api/users"), admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.page.totalElements").value(greaterThanOrEqualTo(2)));
+
+        mockMvc.perform(withToken(get("/api/users").param("search", "BUSCADO").param("role", "SUPERVISOR"), admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content.length()").value(1));
     }
 
     @Test

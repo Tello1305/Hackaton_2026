@@ -1,0 +1,22 @@
+# PostgreSQL local con Docker, para quien no quiera instalar PostgreSQL en su PC.
+# Arrancar:  docker compose up -d        Apagar:  docker compose down
+# Los datos se conservan entre reinicios. Para borrarlos:  docker compose down -v
+services:
+  postgres:
+    image: postgres:17
+    container_name: hackaton-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - hackaton-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  hackaton-postgres-data:

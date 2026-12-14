@@ -33,7 +33,7 @@ public abstract class BaseEntity {
 
     @PrePersist
     protected void onCreate() {
-        // Truncado a microsegundos = misma precisión que guarda MySQL
+        // Truncado a microsegundos = misma precisión que guarda PostgreSQL
         Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         this.createdAt = now;
         this.updatedAt = now;

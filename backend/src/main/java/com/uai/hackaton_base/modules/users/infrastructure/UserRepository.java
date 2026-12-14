@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
@@ -20,13 +21,15 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     long countByRoleAndActiveTrue(Role role);
 
-    /** Búsqueda para la pantalla de usuarios: texto libre (nombre o email) y rol, ambos opcionales. */
+    /**
+     * Búsqueda para la pantalla de usuarios: texto libre (nombre o email) y roles.
+     * Los parámetros nunca llegan vacíos (null): PostgreSQL no sabe de qué tipo es un parámetro vacío
+     * y rechaza la consulta. Por eso "sin filtro" se expresa como "%" y como la lista de todos los roles.
+     */
     @Query("""
             select u from User u
-            where (:search is null
-                   or lower(u.name) like lower(concat('%', :search, '%'))
-                   or lower(u.email) like lower(concat('%', :search, '%')))
-              and (:role is null or u.role = :role)
+            where (lower(u.name) like :pattern or lower(u.email) like :pattern)
+              and u.role in :roles
             """)
-    Page<User> search(@Param("search") String search, @Param("role") Role role, Pageable pageable);
+    Page<User> search(@Param("pattern") String pattern, @Param("roles") Collection<Role> roles, Pageable pageable);
 }

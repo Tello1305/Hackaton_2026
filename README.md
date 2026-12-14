@@ -7,26 +7,31 @@ panel con gráficos, un CRUD de ejemplo y un asistente de IA que consulta y modi
 |---|---|---|
 | Backend | Java 25, Spring Boot 4.1, Spring Security + JWT, JPA, Spring AI 2.1 | `backend/` |
 | Frontend | React 19, TypeScript, Tailwind CSS 4, Vite | `frontend/` |
-| Base de datos | MySQL (o H2 en memoria, sin instalar nada) | — |
+| Base de datos | PostgreSQL en local, Supabase al desplegar (o H2 en memoria, sin instalar nada) | — |
 
 ## Arrancar
 
-**1. Backend** (puerto 8080)
+**1. Base de datos**: PostgreSQL en tu PC. Elige una de las dos formas:
+
+- **Instalado en el PC** (con pgAdmin): no hay que crear nada. Solo indica tu contraseña: copia `backend/.env.example`
+  como `backend/.env` y cambia `DB_PASSWORD` por la que pusiste al instalar PostgreSQL.
+- **Con Docker**, sin instalar PostgreSQL (usuario y contraseña `postgres`, que es lo que el backend usa por defecto):
+
+  ```bash
+  docker compose up -d
+  ```
+
+**2. Backend** (puerto 8080)
 
 ```bash
 cd backend
 ./mvnw spring-boot:run
 ```
 
-Sin MySQL instalado, usa la base en memoria:
+Al arrancar crea solo el esquema `app` y sus tablas. En Windows el comando es `mvnw.cmd` en lugar de `./mvnw`.
+Si tu JDK es el 21, cambia `<java.version>` a `21` en `backend/pom.xml`.
 
-```bash
-./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
-```
-
-En Windows el comando es `mvnw.cmd` en lugar de `./mvnw`. Si tu JDK es el 21, cambia `<java.version>` a `21` en `backend/pom.xml`.
-
-**2. Frontend** (puerto 5173)
+**3. Frontend** (puerto 5173)
 
 ```bash
 cd frontend
@@ -34,8 +39,53 @@ npm install
 npm run dev
 ```
 
-**3. Entrar** en http://localhost:5173 con el administrador inicial:
+**4. Entrar** en http://localhost:5173 con el administrador inicial:
 `admin@hackaton.com` / `admin123` (se crea solo la primera vez; se cambia en `application.properties`, sección "Administrador inicial").
+
+## Base de datos
+
+El backend puede usar tres bases de datos. Se elige al arrancar, sin tocar código:
+
+| Dónde | Para qué | Cómo se arranca el backend |
+|---|---|---|
+| **PostgreSQL local** | Trabajar día a día | `./mvnw spring-boot:run` |
+| **Supabase** | Desplegar, o compartir los mismos datos entre el equipo | `./mvnw spring-boot:run -Dspring-boot.run.profiles=supabase` |
+| **H2 en memoria** | Probar sin instalar nada; los datos se borran al apagar | `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2` |
+
+Las tablas se guardan en un esquema llamado `app` (no en `public`), igual en local que en Supabase.
+En pgAdmin están en: Bases de datos > postgres > Esquemas > app > Tablas.
+
+### Pasar a Supabase
+
+Supabase aloja **la base de datos**. El backend Java y el frontend se publican en otro servicio
+(por ejemplo Railway o Render para el backend, y Vercel o Netlify para el frontend).
+
+1. Crea un proyecto en [supabase.com](https://supabase.com) y guarda la contraseña de la base de datos que te pide.
+2. En el panel, pulsa **Connect**, elige **Session pooler** y la pestaña **JDBC**.
+3. Copia `backend/.env.example` como `backend/.env` y rellena los tres datos:
+
+   ```
+   SUPABASE_DB_URL=jdbc:postgresql://aws-0-REGION.pooler.supabase.com:5432/postgres
+   SUPABASE_DB_USER=postgres.REFERENCIA_DEL_PROYECTO
+   SUPABASE_DB_PASSWORD=tu-contraseña
+   ```
+
+4. Arranca con el perfil `supabase`. El backend crea el esquema `app`, las tablas y el administrador inicial.
+
+Si algún dato falta o está mal copiado, el backend no arranca y dice cuál corregir.
+
+Al desplegar el backend, define esas mismas tres variables en el servicio donde lo publiques, junto con
+`SPRING_PROFILES_ACTIVE=supabase`, `JWT_SECRET`, `ADMIN_PASSWORD`, `ANTHROPIC_API_KEY` y `CORS_ORIGINS`
+(la dirección pública del frontend).
+
+Detalles que evitan problemas:
+
+- Usa **Session pooler** (puerto 5432). El "Transaction pooler" (puerto 6543) no funciona con este backend.
+- El plan gratuito admite pocas conexiones: el backend usa 5 como máximo. Si todo el equipo se conecta
+  a Supabase a la vez desde sus PC, pueden agotarse; para el día a día usen PostgreSQL local.
+- Los datos de PostgreSQL local **no se copian** a Supabase: allí la base empieza vacía.
+- Las tablas las crea el backend a partir de las entidades. Para la hackathon es suficiente; en un sistema
+  real se sustituye por migraciones.
 
 ## Roles
 
@@ -56,6 +106,8 @@ El asistente necesita una clave de Anthropic (Claude). Se define como variable d
 ```bash
 export ANTHROPIC_API_KEY=tu-clave        # Windows PowerShell: $env:ANTHROPIC_API_KEY="tu-clave"
 ```
+
+También puedes escribirla en `backend/.env` (línea `ANTHROPIC_API_KEY=tu-clave`); ese archivo no se sube a GitHub.
 
 Sin clave, todo lo demás funciona y la pantalla del asistente avisa de que falta configurarlo.
 
@@ -140,6 +192,9 @@ La pantalla **Componentes** del menú muestra todas las piezas funcionando, con 
 
 Al reiniciar, la tabla se crea sola.
 
+En las consultas escritas a mano (`@Query`) no pases parámetros vacíos (`null`): PostgreSQL las rechaza.
+Mira `UserRepository.search` como ejemplo de filtros opcionales.
+
 **Frontend:** copia la carpeta `features/items` como `features/equipos`, ajusta `types.ts` y `api.ts`, y después:
 
 1. Añade la ruta en `app/router.tsx`.
@@ -169,6 +224,6 @@ cd frontend && npm run build     # comprueba tipos y genera la versión final
 
 ## Antes de la demo
 
-- Cambia `app.jwt.secret` y la contraseña del administrador inicial (`application.properties` o variables de entorno `JWT_SECRET`, `ADMIN_PASSWORD`).
+- Cambia la clave de los tokens y la contraseña del administrador inicial (`JWT_SECRET` y `ADMIN_PASSWORD` en `backend/.env` o en las variables del servidor).
 - Define `ANTHROPIC_API_KEY` y prueba el asistente con internet del lugar; ten Ollama listo como plan B.
 - Quita "Componentes" del menú (`config/navigation.ts`) si no quieres mostrarlo.
