@@ -31,7 +31,7 @@ set search_path = ''
 as $$ select date_trunc('second', momento at time zone 'America/Lima') $$;
 
 -- Las vistas se vuelven a crear enteras para poder cambiar sus columnas sin errores
-drop view if exists bot.resumen_por_proyecto, bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances,
+drop view if exists bot.hoja_de_avance, bot.resumen_por_proyecto, bot.resumen, bot.reportes, bot.riesgos, bot.evidencias, bot.avances,
     bot.requerimientos, bot.miembros, bot.proyectos, bot.usuarios;
 
 -- -------------------------------------------------------------------------------------
@@ -42,10 +42,9 @@ select
     u.id,
     u.name   as nombre,
     case u.role when 'ADMIN' then 'Gerencia' when 'SUPERVISOR' then 'Equipo técnico' else 'Cliente' end as rol,
-    u.phone  as telefono,
     u.active as activo
 from app.users u;
-comment on view bot.usuarios is 'Personas del sistema. telefono va como +51987654321. Solo deben atenderse las que tienen activo = true';
+comment on view bot.usuarios is 'Personas del sistema, sin su teléfono. Para saber quién escribe por WhatsApp usa bot.identificar(numero)';
 
 -- -------------------------------------------------------------------------------------
 -- bot.proyectos: los proyectos, con cuántos miembros y requerimientos tienen
@@ -69,17 +68,17 @@ comment on view bot.proyectos is 'Proyectos. Cada requerimiento, avance, riesgo 
 create view bot.miembros as
 select p.id as proyecto_id, p.name as proyecto, u.id as usuario_id, u.name as nombre,
        case u.role when 'SUPERVISOR' then 'Equipo técnico' else 'Cliente' end as rol,
-       u.phone as telefono, u.active as activo
+       u.active as activo
 from app.project_members m
 join app.projects p on p.id = m.project_id
 join app.users u on u.id = m.user_id
 where u.role <> 'ADMIN'
 union all
-select p.id, p.name, u.id, u.name, 'Gerencia', u.phone, u.active
+select p.id, p.name, u.id, u.name, 'Gerencia', u.active
 from app.projects p
 cross join app.users u
 where u.role = 'ADMIN';
-comment on view bot.miembros is 'Una fila por persona y proyecto que puede ver. Úsala para responder a cada número de WhatsApp solo sobre sus proyectos';
+comment on view bot.miembros is 'Una fila por persona y proyecto que puede ver. Úsala para responder a cada persona solo sobre sus proyectos (usuario_id sale de bot.identificar)';
 
 -- -------------------------------------------------------------------------------------
 -- bot.requerimientos: un requerimiento por fila, con su avance y sus riesgos abiertos
@@ -136,15 +135,19 @@ comment on view bot.avances is 'Avances registrados. queda_en es el porcentaje e
 -- -------------------------------------------------------------------------------------
 create view bot.evidencias as
 select
+    e.id,
     e.progress_update_id as avance_id,
     bot.codigo(p.requirement_id) as codigo,
     e.file_name          as archivo,
     case when e.content_type like 'video/%' then 'Video' else 'Imagen' end as tipo,
     e.size               as tamano_en_bytes,
-    '/api/files/' || e.id as ruta
+    bot.hora_lima(p.created_at) as fecha,
+    '/api/files/' || e.id as ruta,
+    r.project_id         as proyecto_id
 from app.evidences e
-join app.progress_updates p on p.id = e.progress_update_id;
-comment on view bot.evidencias is 'Imágenes y videos de cada avance. ruta se abre añadiéndola a la dirección del backend';
+join app.progress_updates p on p.id = e.progress_update_id
+join app.requirements r on r.id = p.requirement_id;
+comment on view bot.evidencias is 'Imágenes y videos de cada avance. El archivo se obtiene con bot.archivo(id); ruta se abre añadiéndola a la dirección del backend';
 
 -- -------------------------------------------------------------------------------------
 -- bot.riesgos: todos los riesgos, abiertos y mitigados
@@ -235,6 +238,56 @@ comment on view bot.resumen_por_proyecto is 'Una fila por proyecto: requerimient
 -- -------------------------------------------------------------------------------------
 -- Usuario de solo lectura para n8n
 -- -------------------------------------------------------------------------------------
+-- Filas listas para una hoja de cálculo: una por avance, con los datos de su requerimiento. Los requerimientos sin
+-- avances salen con una fila sola. Las fechas van como texto para que la hoja las muestre tal cual, en hora de Lima.
+create view bot.hoja_de_avance as
+select
+    bot.codigo(r.id)   as codigo,
+    r.title            as requerimiento,
+    case r.priority when 'HIGH' then 'Alta' when 'MEDIUM' then 'Media' else 'Baja' end as prioridad,
+    case r.status when 'PENDING' then 'Pendiente' when 'IN_PROGRESS' then 'En progreso' else 'Cerrado' end as estado,
+    r.progress         as avance_actual,
+    coalesce(to_char(p.created_at at time zone 'America/Lima', 'YYYY-MM-DD HH24:MI'), '') as fecha_del_avance,
+    p.percent          as quedo_en,
+    coalesce(p.description, 'Sin avances registrados') as detalle_del_avance,
+    coalesce(author.name, '') as registrado_por,
+    (select count(*) from app.risks k where k.requirement_id = r.id and k.status = 'OPEN') as riesgos_abiertos,
+    r.project_id       as proyecto_id
+from app.requirements r
+left join app.progress_updates p on p.requirement_id = r.id
+left join app.users author on author.id = p.author_id;
+comment on view bot.hoja_de_avance is 'Una fila por avance, lista para Google Sheets. Ordénala con: order by codigo, fecha_del_avance';
+
+-- Quién escribe. Recibe el número tal como lo entrega WhatsApp (51987654321, +51 987 654 321, 51987654321@c.us) y
+-- devuelve a la persona solo si está registrada con ese número y su cuenta está activa. Si no, no devuelve nada.
+-- Es la única forma de consultar un teléfono: las vistas no los muestran, así nadie puede listarlos.
+create or replace function bot.identificar(numero text)
+returns table (id bigint, nombre text, rol text)
+language sql stable security definer
+set search_path = ''
+as $$
+    select u.id, u.name::text,
+           case u.role when 'ADMIN' then 'Gerencia' when 'SUPERVISOR' then 'Equipo técnico' else 'Cliente' end
+    from app.users u
+    where u.active
+      and length(regexp_replace(coalesce(numero, ''), '\D', '', 'g')) >= 8
+      and u.phone = '+' || regexp_replace(numero, '\D', '', 'g')
+$$;
+comment on function bot.identificar(text) is 'Devuelve a la persona activa registrada con ese número de WhatsApp, o ninguna fila';
+
+-- Una evidencia lista para enviarla: su nombre, su tipo y el contenido en base64. Tope de 16 MB (el de WhatsApp).
+create or replace function bot.archivo(evidencia uuid)
+returns table (id uuid, archivo text, tipo_de_contenido text, tamano_en_bytes bigint, base64 text)
+language sql stable security definer
+set search_path = ''
+as $$
+    select e.id, e.file_name::text, e.content_type::text, e.size, translate(encode(c.data, 'base64'), E'\n', '')
+    from app.evidences e
+    join app.evidence_contents c on c.id = e.id
+    where e.id = evidencia and e.size <= 16 * 1024 * 1024
+$$;
+comment on function bot.archivo(uuid) is 'Contenido de una evidencia en base64, para enviarla como foto o video. Nada si pesa más de 16 MB';
+
 do $$
 begin
     if not exists (select 1 from pg_roles where rolname = 'n8n_lector') then
@@ -247,7 +300,9 @@ alter role n8n_lector set statement_timeout = '15s';
 
 grant usage on schema bot to n8n_lector;
 grant select on all tables in schema bot to n8n_lector;
-grant execute on function bot.codigo(bigint), bot.hora_lima(timestamptz) to n8n_lector;
+-- Las funciones nacen ejecutables por cualquiera: se le quita a todos y se le da solo al usuario del bot
+revoke all on function bot.identificar(text), bot.archivo(uuid) from public;
+grant execute on function bot.codigo(bigint), bot.hora_lima(timestamptz), bot.identificar(text), bot.archivo(uuid) to n8n_lector;
 -- Sin acceso a las tablas originales (por si alguien se lo hubiera dado antes)
 revoke all on schema app from n8n_lector;
 

@@ -249,7 +249,10 @@ repite entre cuentas y se guarda siempre igual: `+`, código de país y número,
 ## Lectura desde n8n (bot de WhatsApp)
 
 n8n lee los datos directamente de la base, con un usuario que **solo puede leer** unas vistas preparadas para el bot.
-No ve contraseñas, emails ni archivos, y no puede escribir nada.
+No ve contraseñas, emails ni teléfonos, y no puede escribir nada.
+
+**El flujo completo de n8n (nodo por nodo) y el prompt del agente están en
+[`docs/bot-whatsapp-n8n.md`](docs/bot-whatsapp-n8n.md).**
 
 Las vistas están en el esquema `bot`, con nombres y valores en español, las fechas en hora de Lima y el código
 `REQ-001` ya armado:
@@ -262,10 +265,21 @@ Las vistas están en el esquema `bot`, con nombres y valores en español, las fe
 | `bot.resumen` | Lo mismo, sumando todos los proyectos |
 | `bot.requerimientos` | "¿Cómo va REQ-012?", "¿cuáles están pendientes?" |
 | `bot.avances` | "¿Qué se avanzó hoy / esta semana?" |
-| `bot.evidencias` | Qué imágenes y videos tiene cada avance |
+| `bot.evidencias` | Qué imágenes y videos tiene cada avance (con su `id`) |
 | `bot.riesgos` | "¿Qué riesgos siguen abiertos?" |
 | `bot.reportes` | "¿Cuál fue el último reporte?" (incluye el resumen) |
-| `bot.usuarios` | Reconocer a quien escribe por su número de WhatsApp |
+| `bot.hoja_de_avance` | Una fila por avance, lista para volcar en Google Sheets |
+| `bot.usuarios` | Nombre y rol de cada persona (sin teléfono) |
+
+Y dos funciones:
+
+| Función | Para qué |
+|---|---|
+| `bot.identificar(numero)` | Saber quién escribe: devuelve `id`, `nombre` y `rol` si ese número está registrado y la cuenta activa; si no, nada. Acepta `51987654321`, `+51 987 654 321` o `51987654321@c.us` |
+| `bot.archivo(id)` | El contenido de una evidencia en base64, para enviarla como foto o video (hasta 16 MB) |
+
+Los teléfonos no aparecen en ninguna vista: solo se puede comprobar uno a la vez con `bot.identificar`, así nadie
+puede listarlos.
 
 **Crearlas:** ejecuta una vez [`backend/database/vistas-bot.sql`](backend/database/vistas-bot.sql) (por ejemplo en el
 SQL Editor de Supabase), cuando las tablas ya existan. El backend no crea estas vistas.
@@ -289,34 +303,34 @@ alter role n8n_lector with login password 'UNA-CONTRASEÑA-LARGA-Y-NUEVA';
 Las vistas `requerimientos`, `avances`, `riesgos` y `reportes` traen las columnas `proyecto` y `proyecto_id`.
 
 **Importante:** las vistas no filtran por persona. Para que el bot respete lo mismo que el sistema, cada consulta debe
-limitarse a los proyectos de quien escribe, que salen de `bot.miembros` por su número.
+limitarse a los proyectos de quien escribe, que salen de `bot.miembros` con el `id` que devuelve `bot.identificar`.
 
 Consultas de ejemplo:
 
 ```sql
--- Quién escribe y qué proyectos puede ver (el número llega de WhatsApp; con + y código de país)
-select nombre, rol, proyecto_id, proyecto from bot.miembros where telefono = '+51987654321' and activo;
+-- Quién escribe (el número llega de WhatsApp). Sin filas = no registrado o cuenta desactivada
+select id, nombre, rol from bot.identificar('51987654321');
 
--- Cómo van sus proyectos
+-- Cómo van sus proyectos (7 es el id que devolvió la consulta anterior)
 select proyecto, total, pendientes, en_progreso, cerrados, avance_promedio_de_los_abiertos, riesgos_abiertos
 from bot.resumen_por_proyecto
-where proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
+where proyecto_id in (select proyecto_id from bot.miembros where usuario_id = 7 and activo);
 
 -- Cómo va un requerimiento (solo si es de uno de sus proyectos)
-select codigo, proyecto, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos
+select codigo, titulo, estado, avance, riesgos_abiertos, ultima_actividad from bot.requerimientos
 where codigo = 'REQ-001'
-  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
+  and proyecto_id in (select proyecto_id from bot.miembros where usuario_id = 7 and activo);
 
--- Qué se avanzó en sus proyectos en los últimos 7 días
-select fecha, proyecto, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
+-- Qué se avanzó en los últimos 7 días
+select fecha, codigo, requerimiento, queda_en, descripcion, autor from bot.avances
 where fecha >= (select hoy from bot.resumen) - 6
-  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo)
 order by fecha desc;
 
--- Riesgos que necesitan atención en sus proyectos
-select proyecto, codigo, requerimiento, nivel, descripcion, plan_de_mitigacion from bot.riesgos
-where estado = 'Abierto' and not requerimiento_cerrado
-  and proyecto_id in (select proyecto_id from bot.miembros where telefono = '+51987654321' and activo);
+-- Datos ordenados para la hoja de cálculo
+select * from bot.hoja_de_avance order by codigo, fecha_del_avance;
+
+-- Una foto lista para enviar
+select archivo, tipo_de_contenido, base64 from bot.archivo('ID-DE-LA-EVIDENCIA');
 ```
 
 A tener en cuenta:
