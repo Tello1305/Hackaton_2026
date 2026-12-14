@@ -58,6 +58,12 @@ Todas las rutas exigen `Authorization: Bearer <token>`, salvo las marcadas como 
 | POST   | `/api/requirements/{id}/close` | Cerrar `{note?}` (ADMIN y SUPERVISOR) |
 | GET    | `/api/progress?from=&to=&page=0&size=20` | Avances de todos los requerimientos entre dos fechas |
 | GET    | `/api/requirements/export?search=&status=&priority=&from=&to=` | Excel (.xlsx) con los mismos filtros que la lista |
+| GET    | `/api/reports?page=0&size=10` | Reportes de avance generados, del más reciente al más antiguo |
+| GET    | `/api/reports/{id}` | Un reporte: resumen, cifras, avance por requerimiento, cierres, requerimientos nuevos y riesgos abiertos |
+| GET    | `/api/reports/preview?from=&to=` | Qué cubriría un reporte generado ahora; sin fechas, desde el último reporte (ADMIN y SUPERVISOR) |
+| POST   | `/api/reports` | Generar `{name?, from?, to?}`; sin fechas cubre desde el último reporte. La IA redacta el resumen (ADMIN y SUPERVISOR) |
+| POST   | `/api/reports/{id}/summary` | Volver a redactar el resumen con la IA (ADMIN y SUPERVISOR) |
+| DELETE | `/api/reports/{id}` | Eliminar un reporte (ADMIN y SUPERVISOR) |
 | GET    | `/api/files/{id}` | Imagen o video de una evidencia (pública: la protege su identificador aleatorio) |
 | GET    | `/api/items?name=&status=` | Lista con filtros opcionales |
 | GET    | `/api/items/page?page=0&size=10&sort=name,asc` | Lista paginada |

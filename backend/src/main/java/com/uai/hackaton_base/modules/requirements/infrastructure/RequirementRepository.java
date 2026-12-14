@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
+import java.time.Instant;
 import java.util.List;
 
 public interface RequirementRepository extends JpaRepository<Requirement, Long>, JpaSpecificationExecutor<Requirement> {
@@ -21,4 +22,12 @@ public interface RequirementRepository extends JpaRepository<Requirement, Long>,
     @Override
     @EntityGraph(attributePaths = "createdBy")
     List<Requirement> findAll(Specification<Requirement> spec, Sort sort);
+
+    /** Requerimientos cerrados dentro de un periodo. */
+    @EntityGraph(attributePaths = "closedBy")
+    List<Requirement> findByClosedAtGreaterThanEqualAndClosedAtLessThanOrderByClosedAtAscIdAsc(Instant start, Instant end);
+
+    /** Requerimientos registrados dentro de un periodo. */
+    @EntityGraph(attributePaths = "createdBy")
+    List<Requirement> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAscIdAsc(Instant start, Instant end);
 }
