@@ -1,5 +1,6 @@
 package com.uai.hackaton_base.modules.auth.application;
 
+import com.uai.hackaton_base.modules.users.application.UserLookupCache;
 import com.uai.hackaton_base.modules.users.application.UserCreatedEvent;
 import org.springframework.context.ApplicationEventPublisher;
 import com.uai.hackaton_base.modules.auth.application.dto.AuthResponse;
@@ -33,6 +34,7 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
+    private final UserLookupCache userLookupCache;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
 
@@ -77,7 +79,9 @@ public class AuthService {
         }
         user.setName(request.name().trim());
         user.setPhone(phone);
-        return AuthResponse.UserSummary.from(userRepository.save(user));
+        AuthResponse.UserSummary saved = AuthResponse.UserSummary.from(userRepository.save(user));
+        userLookupCache.forget(user.getEmail());
+        return saved;
     }
 
     @Transactional
@@ -88,6 +92,7 @@ public class AuthService {
         }
         user.setPassword(passwordEncoder.encode(request.newPassword()));
         userRepository.save(user);
+        userLookupCache.forget(user.getEmail());
     }
 
     private User getOrThrow(Long id) {

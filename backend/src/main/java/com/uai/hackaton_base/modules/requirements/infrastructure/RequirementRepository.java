@@ -12,8 +12,17 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface RequirementRepository extends JpaRepository<Requirement, Long>, JpaSpecificationExecutor<Requirement> {
+
+    /**
+     * Un requerimiento con su proyecto y las personas que lo registraron, cerraron y aprobaron, en una sola consulta.
+     * Sin esto, abrir un requerimiento hace tres consultas seguidas donde basta una.
+     */
+    @Override
+    @EntityGraph(attributePaths = {"project", "createdBy", "closedBy", "approvedBy"})
+    Optional<Requirement> findById(Long id);
 
     // Trae también a quien lo registró, para no ir a buscarlo fila por fila
     @Override

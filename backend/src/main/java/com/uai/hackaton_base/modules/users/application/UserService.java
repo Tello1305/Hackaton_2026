@@ -39,6 +39,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher events;
+    private final UserLookupCache userLookupCache;
 
     @Transactional(readOnly = true)
     public Page<UserResponse> search(String search, Role role, Pageable pageable) {
@@ -108,12 +109,17 @@ public class UserService {
             ensureAnotherActiveAdminExists();
         }
 
+        String previousEmail = user.getEmail();
         user.setName(request.name().trim());
         user.setEmail(email);
         user.setPhone(phone);
         user.setRole(request.role());
         user.setActive(request.active());
-        return UserResponse.from(userRepository.saveAndFlush(user));
+        UserResponse saved = UserResponse.from(userRepository.saveAndFlush(user));
+        // Un cambio de rol o de estado vale desde la siguiente petición de esa persona
+        userLookupCache.forget(previousEmail);
+        userLookupCache.forget(email);
+        return saved;
     }
 
     @Transactional
@@ -121,6 +127,7 @@ public class UserService {
         User user = getOrThrow(id);
         user.setPassword(passwordEncoder.encode(request.password()));
         userRepository.save(user);
+        userLookupCache.forget(user.getEmail());
     }
 
     @Transactional
@@ -137,6 +144,7 @@ public class UserService {
         try {
             userRepository.delete(user);
             userRepository.flush();
+            userLookupCache.forget(user.getEmail());
         } catch (DataIntegrityViolationException ex) {
             // Lo que registró (requerimientos, avances, riesgos, reportes) lleva su nombre: no se puede quedar sin autor
             throw new BadRequestException(
